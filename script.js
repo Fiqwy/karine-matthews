@@ -1785,16 +1785,16 @@ async function postLeadFull(lead) {
 // image upright (its EXIF orientation) before drawing it, so it is not sent sideways. The server
 // re-encodes it again whatever arrives; this is about speed and about not sending location at all.
 //
-// If the browser cannot decode the file (an iPhone HEIC photo outside Safari, for example), the
-// original is sent instead when it is under 8 MB, the platform's limit; otherwise nothing is,
-// and the visitor is told to text it. Resolves to a Blob, or null. Never rejects.
+// If the browser cannot decode the file (an iPhone HEIC photo outside Safari, for example),
+// NOTHING is sent and the visitor is told to text it. Until a security review on 8 Dec 2026 the
+// original file was sent instead, which carried its location and camera data with it, the very
+// thing the canvas exists to leave behind. Resolves to a canvas JPEG, or null. Never rejects.
 function shrinkPhoto(file) {
   const MAX_EDGE = 1600;
-  const MAX_ORIGINAL = 8 * 1024 * 1024;
   return new Promise(resolve => {
     let url = null;
     const done = (blob) => { if (url) URL.revokeObjectURL(url); resolve(blob || null); };
-    const original = () => done(file && file.size > 0 && file.size < MAX_ORIGINAL ? file : null);
+    const giveUp = () => done(null);   // could not shrink it: send nothing, never the original
     try {
       url = URL.createObjectURL(file);
       const img = new Image();
@@ -1802,7 +1802,7 @@ function shrinkPhoto(file) {
       img.onload = () => {
         try {
           const w = img.naturalWidth, h = img.naturalHeight;
-          if (!w || !h) { original(); return; }
+          if (!w || !h) { giveUp(); return; }
           const scale = Math.min(1, MAX_EDGE / Math.max(w, h));
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(w * scale));
@@ -1812,15 +1812,15 @@ function shrinkPhoto(file) {
           ctx.fillStyle = '#fff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(blob => (blob ? done(blob) : original()), 'image/jpeg', 0.85);
+          canvas.toBlob(blob => (blob ? done(blob) : giveUp()), 'image/jpeg', 0.85);
         } catch (_) {
-          original();
+          giveUp();
         }
       };
-      img.onerror = original;
+      img.onerror = giveUp;
       img.src = url;
     } catch (_) {
-      original();
+      giveUp();
     }
   });
 }
