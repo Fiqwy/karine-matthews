@@ -1531,7 +1531,9 @@ function renderBooking() {
     $('#bkPhotoBtn').textContent = ph.chooseLabel || 'Choose a photo';
     $('#bkPhotoChange').textContent = ph.changeLabel || 'Change';
     $('#bkPhotoRemove').textContent = ph.removeLabel || 'Remove';
-    $('#bkPhotoNote').textContent = ph.privacyNote || '';
+    // Which note is true depends on whether this site uploads the photo (booking.sendPhoto,
+    // 2026-12-08). The old "stays on your phone" note is only ever shown when it does not.
+    $('#bkPhotoNote').textContent = (photoIsSent() ? ph.privacyNote : ph.privacyNoteNotSent) || '';
   }
 
   if (b.payment) {
@@ -1691,10 +1693,24 @@ function renderBooking() {
         lead.photo = file ? 'sending' : 'not_yet';
         lead.message_text = firstChars(body, 1600);
       }
-      const pending = postLead(lead);
-      const opened = await openMessagesApp(body);
-      const stored = await pending;
-      outcome.show({ stored: stored, opened: opened, body: body, file: file });
+      const pending = postLeadFull(lead);
+      const handOff = openMessagesApp(body);
+      // ⭐ THE PHOTO TOO (2026-12-08, booking.sendPhoto). Shrinking starts only HERE, after the
+      // line above has already launched the sms: link, so not even the decode can come between
+      // the tap and the hand-off. It is local work: nothing is sent unless the server answers
+      // the booking with an upload token, and the upload itself starts only after that answer.
+      const shrunk = (photoIsSent() && file) ? shrinkPhoto(file) : null;
+      const opened = await handOff;
+      const answer = await pending;
+      const uploading = !!(shrunk && answer.ok && answer.photoUpload);
+      const shown = outcome.show({ stored: answer.ok, opened: opened, body: body, file: file, uploading: uploading });
+      if (uploading) {
+        // NOT awaited: the button comes back and the panel stays readable while it goes. The
+        // panel says "on its way" until the server has answered, and only a 201 turns that into
+        // "has reached Karine". Anything else, the 30 second timeout included, says it did not.
+        uploadPhoto(shrunk, answer.photoUpload.token)
+          .then(ok => outcome.photoResult(shown, ok));
+      }
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -1718,8 +1734,17 @@ function renderBooking() {
 // it returns means "queued inside the browser", not "the server has it", and the
 // entire point of this change is to stop guessing about delivery.
 async function postLead(lead) {
+  return (await postLeadFull(lead)).ok;
+}
+
+// The same POST, returning what the answer said as well: { ok, photoUpload }. Added 2026-12-08
+// for the photo, which needs the one-time token the platform puts in the booking's 201 answer
+// when the visitor chose a photo (booking.sendPhoto). postLead above keeps its true/false for
+// any other caller. `photoUpload` is null unless the answer carries a token of the exact shape
+// the platform makes, so nothing odd in a reply can ever become part of a request.
+async function postLeadFull(lead) {
   const url = content.booking && content.booking.leadEndpoint;
-  if (!url) return false;
+  if (!url) return { ok: false, photoUpload: null };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
@@ -1732,14 +1757,110 @@ async function postLead(lead) {
       body: JSON.stringify(lead),
       signal: ctrl.signal
     });
-    return !!res.ok;
+    if (!res.ok) return { ok: false, photoUpload: null };
+    let photoUpload = null;
+    try {
+      const data = await res.json();
+      const up = data && data.photo_upload;
+      if (up && typeof up.token === 'string' && /^[A-Za-z0-9_-]{32,64}$/.test(up.token)) {
+        photoUpload = { token: up.token };
+      }
+    } catch (_) { /* an answer we cannot read still means the booking is stored */ }
+    return { ok: true, photoUpload: photoUpload };
   } catch (_) {
     // Timed out, offline, blocked, refused. Every one of them means the same thing
     // to the person standing there: it did not arrive. Never report these as sent.
+    return { ok: false, photoUpload: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ⭐ SHRINK THE PHOTO BEFORE IT IS SENT (2026-12-08).
+//
+// A phone photo is often 3 to 12 MB; on a weak connection that is the difference between an
+// upload that finishes and one that times out. Drawn onto a canvas at 1600 px on its longest side
+// and saved as a JPEG at 0.85, it is usually a few hundred KB, and a canvas keeps nothing but the
+// pixels, so the location and camera data are left behind on the phone. Modern browsers turn the
+// image upright (its EXIF orientation) before drawing it, so it is not sent sideways. The server
+// re-encodes it again whatever arrives; this is about speed and about not sending location at all.
+//
+// If the browser cannot decode the file (an iPhone HEIC photo outside Safari, for example), the
+// original is sent instead when it is under 8 MB, the platform's limit; otherwise nothing is,
+// and the visitor is told to text it. Resolves to a Blob, or null. Never rejects.
+function shrinkPhoto(file) {
+  const MAX_EDGE = 1600;
+  const MAX_ORIGINAL = 8 * 1024 * 1024;
+  return new Promise(resolve => {
+    let url = null;
+    const done = (blob) => { if (url) URL.revokeObjectURL(url); resolve(blob || null); };
+    const original = () => done(file && file.size > 0 && file.size < MAX_ORIGINAL ? file : null);
+    try {
+      url = URL.createObjectURL(file);
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) { original(); return; }
+          const scale = Math.min(1, MAX_EDGE / Math.max(w, h));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          const ctx = canvas.getContext('2d');
+          // A transparent PNG would turn black in a JPEG; white matches what the server does.
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(blob => (blob ? done(blob) : original()), 'image/jpeg', 0.85);
+        } catch (_) {
+          original();
+        }
+      };
+      img.onerror = original;
+      img.src = url;
+    } catch (_) {
+      original();
+    }
+  });
+}
+
+// POST the photo with its one-time token. True ONLY when the server answered 201.
+//
+// ⚠️ A CORS "SIMPLE REQUEST", ON PURPOSE. A FormData body is sent as multipart/form-data, which is
+// a CORS-safelisted type, and nothing here sets a header of its own, so the browser sends it
+// straight away with no preflight (one fewer round trip on a weak phone connection). Do not add
+// a header. No keepalive either: keepalive bodies are capped at 64 KB, and a photo is bigger.
+//
+// The 30 second limit covers the shrinking AND the upload. A slow, failed or refused upload
+// resolves false, and the panel then tells the visitor to text the photo.
+async function uploadPhoto(shrunk, token) {
+  const url = content.booking && content.booking.leadEndpoint;
+  if (!url || !token) return false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  try {
+    const timedOut = new Promise(resolve => ctrl.signal.addEventListener('abort', () => resolve(null)));
+    const blob = await Promise.race([shrunk, timedOut]);
+    if (!blob || ctrl.signal.aborted) return false;
+    const form = new FormData();
+    form.append('token', token);
+    form.append('photo', blob, 'photo.jpg');
+    const res = await fetch(`${url}/photo`, { method: 'POST', mode: 'cors', body: form, signal: ctrl.signal });
+    return res.status === 201;
+  } catch (_) {
     return false;
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Does this site upload the chosen photo? Both switches, because the platform ties the upload
+// token to the stored booking details: with sendFullDetails off the form never says a photo is
+// coming, so no token should ever come back, and this makes sure none is ever used if one did.
+function photoIsSent() {
+  const b = content.booking || {};
+  return b.sendFullDetails === true && b.sendPhoto === true;
 }
 
 // The first `n` characters of a typed answer, counted the way a person counts them.
@@ -1792,10 +1913,11 @@ function openMessagesApp(body) {
 // is handed off separately through the visitor's OWN share sheet, straight
 // into the same conversation.
 //
-// The image NEVER leaves the device and is NEVER uploaded. That is deliberate:
-// her privacy policy promises "Your selfie is deleted after your session", and
-// she holds sensitive information as a likely APP entity. Do not "improve"
-// this by POSTing the file anywhere.
+// Until 8 Dec 2026 the image never left the device. Since then, with
+// content.booking.sendPhoto and the platform's keep_photo switch both on, it is
+// ALSO uploaded to Karine's private dashboard after the booking is stored (see
+// shrinkPhoto / uploadPhoto above, and the note on booking.sendPhoto). The share
+// sheet below is still offered whenever that upload did not happen.
 // ============================================================
 function initPhotoPicker() {
   const input   = $('#bkPhoto');
@@ -1928,8 +2050,22 @@ function initOutcomePanel(photo) {
   const msgEl   = $('#bkHandoffMsg');
   const errEl   = $('#bkError');
 
-  const noop = { show: () => {}, fieldError: () => {}, fieldOk: () => {}, clearFieldError: () => {} };
+  const noop = { show: () => 0, photoResult: () => {}, fieldError: () => {}, fieldOk: () => {}, clearFieldError: () => {} };
   if (!panel || !heading || !bodyEl) return noop;
+
+  // The photo's own line (2026-12-08), made here rather than in index.html so the page markup
+  // is unchanged. It sits under the body sentence and above the share button, inside the
+  // panel's polite live region, so the change from "on its way" to the result is announced.
+  let photoLine = $('#bkHandoffPhoto');
+  if (!photoLine) {
+    photoLine = document.createElement('p');
+    photoLine.id = 'bkHandoffPhoto';
+    photoLine.hidden = true;
+    bodyEl.insertAdjacentElement('afterend', photoLine);
+  }
+  // Which send the panel is showing. An upload that finishes after the visitor has sent again
+  // must not write its result over the newer booking's panel.
+  let showing = 0;
 
   const phone = (content.booking && content.booking.phone) || '';
   const fill = (t) => String(t || '').replace('{phone}', phone);
@@ -1977,26 +2113,31 @@ function initOutcomePanel(photo) {
     });
   }
 
-  function show({ stored, opened, body, file }) {
+  function show({ stored, opened, body, file, uploading }) {
     const o  = (content.booking && content.booking.outcome) || {};
     const ph = (content.booking && content.booking.photo) || {};
 
+    // `uploading` (2026-12-08) is only ever true when the booking was stored AND the server
+    // gave an upload token, so the photo variants below only replace the two "stored" bodies.
     let headingText, bodyText;
-    if (stored && opened)       { headingText = o.bothHeading;   bodyText = o.bothBody; }
-    else if (stored && !opened) { headingText = o.storedHeading; bodyText = o.storedBody; }
+    if (stored && opened)       { headingText = o.bothHeading;   bodyText = (uploading && o.bothBodyPhoto) || o.bothBody; }
+    else if (stored && !opened) { headingText = o.storedHeading; bodyText = (uploading && o.storedBodyPhoto) || o.storedBody; }
     else if (!stored && opened) { headingText = o.smsHeading;    bodyText = o.smsBody; }
     else                        { headingText = o.noneHeading;   bodyText = o.noneBody; }
 
     // The photo is a separate fact and gets its own sentence, never folded into the
-    // one above. It is handed over phone to phone and never uploaded — see the note
-    // on initPhotoPicker, and do not "improve" that.
+    // one above. When it is being uploaded, that sentence is its own line and starts as
+    // "on its way" (photoResult below finishes it). Otherwise it is handed over phone to
+    // phone, exactly as before 2026-12-08.
     let text = fill(bodyText);
-    if (file) text = `${text} ${fill(photo.canShare() ? ph.photoShare : ph.photoManual)}`;
+    if (file && !uploading) text = `${text} ${fill(photo.canShare() ? ph.photoShare : ph.photoManual)}`;
 
     heading.textContent = fill(headingText);
     bodyEl.textContent  = text;
+    photoLine.textContent = uploading ? fill(ph.uploading) : '';
+    photoLine.hidden = !uploading;
 
-    if (file && photo.canShare()) photo.showShare(); else photo.hideShare();
+    if (file && !uploading && photo.canShare()) photo.showShare(); else photo.hideShare();
 
     // Everything needed to finish this by hand, shown whenever the messages app did
     // not open — the case that used to disappear without trace.
@@ -2018,9 +2159,22 @@ function initOutcomePanel(photo) {
     // ⚠️ No requestAnimationFrame loop here — a single frame, then done.
     requestAnimationFrame(() => panel.classList.add('is-open'));
     try { panel.focus({ preventScroll: true }); } catch (_) {}
+    showing += 1;
+    return showing;
   }
 
-  return { show, fieldError, fieldOk, clearFieldError };
+  // The upload's answer (2026-12-08). `ok` is true ONLY for a 201 from the server. A photo that
+  // did not go through gets the share button back where the browser can share files, so the
+  // visitor can send it straight into their conversation with her.
+  function photoResult(id, ok) {
+    if (id !== showing) return;
+    const ph = (content.booking && content.booking.photo) || {};
+    photoLine.textContent = fill(ok ? ph.uploaded : ph.uploadFailed);
+    photoLine.hidden = false;
+    if (!ok && photo.canShare()) photo.showShare();
+  }
+
+  return { show, photoResult, fieldError, fieldOk, clearFieldError };
 }
 
 // ============================================================

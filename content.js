@@ -639,6 +639,32 @@ const base = {
     // wording below, because booking.outcome, booking.collectionNotice and legal.privacy all
     // now say she receives the whole booking.
     sendFullDetails: true,
+
+    // ⭐ THE PHOTO GOES TO HER DASHBOARD TOO (added 8 Dec 2026, at the owner's request).
+    //
+    // WHAT CHANGED. Until today the photo chosen in the form travelled ONLY in the visitor's
+    // own messages app, because an sms: link cannot carry a file. Karine reads a recent selfie
+    // before every reading ("the customer always send a photo its normal"), and she must have it
+    // "even if for some reason the message doesn't come through". So with this true, once the
+    // booking is stored and the platform answers with a one-time upload token, the site shrinks
+    // the photo in the browser (1600 px on its longest side at most, as a JPEG, which also drops
+    // its location data) and posts it to `${leadEndpoint}/photo`. The messages app hand-off is
+    // untouched: the upload starts only after the booking's answer is back, runs behind the
+    // outcome panel, and never delays or replaces the sms: link.
+    //
+    // WHAT IS KEPT, AND FOR HOW LONG. The platform re-encodes the photo (no location or camera
+    // data survives), keeps it in her private dashboard beside the booking, shows it only to
+    // her, and deletes it after 90 days at the latest. Her privacy promise is that she deletes it
+    // after the session (her dashboard has a Delete button for that); the 90 days is the backstop.
+    //
+    // ⚠️ TWO SWITCHES AGAIN. The platform only issues the token when its manifest for this site
+    // says `"booking_details": {"keep": true, "keep_photo": true, ...}`, and it also needs
+    // sendFullDetails above (the token belongs to the stored booking). With the platform switch
+    // off no token comes back, nothing is uploaded, and the panel falls back to the old "send it
+    // yourself" sentences, but booking.photo.privacyNote, booking.collectionNotice and
+    // legal.privacy would then promise an upload that never happens. Turn the two on or off
+    // TOGETHER, and only once Karine has approved the DRAFT wording below.
+    sendPhoto: true,
     leadSlug: "karine-matthews",                     // same slug the visitor beacon uses
     phone: "0404 098 706",
     phoneHref: "tel:+61404098706",
@@ -675,24 +701,35 @@ const base = {
     // it (booking.photo below), so this reads as the reason, not the mechanism.
     selfieNote: "Before you hit send, please attach a recent selfie. I tune into your energy from it and see what Spirit may reveal ahead of your session.",
 
-    // ⭐ THE PHOTO SPOT (added 2026-09-02, at Karine's request).
+    // ⭐ THE PHOTO SPOT (added 2026-09-02, at Karine's request; changed 2026-12-08).
     //
-    // ⚠️ READ THIS BEFORE "IMPROVING" IT. An `sms:` link CANNOT carry a file —
-    // no web standard allows it — so the photo is handed off separately, phone
-    // to phone, through the visitor's own share sheet (navigator.share).
-    // It NEVER touches a server, and that is deliberate: her privacy policy
-    // promises "Your selfie is deleted after your session" (see legal.privacy
-    // below), and she is very likely an APP entity holding sensitive
-    // information. Uploading selfies anywhere would break that promise.
-    // Do not "fix" this by POSTing the image somewhere.
+    // An `sms:` link CANNOT carry a file (no web standard allows it), so the photo is still
+    // handed off phone to phone through the visitor's own share sheet (navigator.share)
+    // whenever the upload did not happen. Until 8 Dec 2026 that was the ONLY way it travelled
+    // and it never touched a server. Since then, with booking.sendPhoto (above) and the
+    // platform's keep_photo switch both on, it is ALSO uploaded to Karine's private dashboard;
+    // see the note on sendPhoto for what is kept and for how long. Every sentence below is a
+    // claim about how the photo travels: keep each one true for the case it is shown in.
     photo: {
       label: "Your photo",
       // Shown on the picker button before a photo is chosen.
       chooseLabel: "Choose a photo",
       changeLabel: "Change",
       removeLabel: "Remove",
-      // The honest reassurance. True as written — keep it true.
-      privacyNote: "Your photo stays on your phone. It is only ever sent through your own messages app, never uploaded to this website.",
+      // Under the picker when booking.sendPhoto is true. Rewritten 2026-12-08: the old note
+      // said the photo stays on the phone and is never uploaded, which is no longer true.
+      // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+      privacyNote: "When you send your booking, this photo goes to Karine too. It is kept private, used only to get ready for your session, and then deleted.",
+      // The old note, word for word, shown ONLY when booking.sendPhoto is false, where it is
+      // still exactly true.
+      privacyNoteNotSent: "Your photo stays on your phone. It is only ever sent through your own messages app, never uploaded to this website.",
+      // The photo's own line in the outcome panel while it uploads (2026-12-08), one per case.
+      // `uploading` shows the moment the panel opens; it becomes `uploaded` ONLY when the server
+      // has answered 201, and `uploadFailed` on any refusal, error or the 30 second timeout.
+      // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+      uploading: "Your photo is on its way to Karine.",
+      uploaded: "Your photo has reached Karine too.",
+      uploadFailed: "Your photo did not go through. Please text it to her on {phone}.",
       // Shown if they pick something that is not an image.
       notAnImage: "That file is not a photo. Please choose an image.",
 
@@ -742,6 +779,15 @@ const base = {
       storedHeading: "Karine has your booking",
       storedBody: "Your booking has reached Karine, with everything you wrote. She will be in touch. If you want to send your photo or message her yourself, text her on {phone}. Your message is below if you want to copy it.",
 
+      // The same two cases when the photo is being uploaded too (booking.sendPhoto, added
+      // 2026-12-08). Only "send your photo or" is gone: the photo has its own line under these
+      // (booking.photo.uploading / uploaded / uploadFailed), which says what really happened to
+      // it, and asking them to send it as well would contradict that line. Everything else is
+      // the sentence above, word for word.
+      // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+      bothBodyPhoto: "Your booking has reached Karine, with everything you wrote. Your messages app has opened too. Press Send there if you want to message her yourself.",
+      storedBodyPhoto: "Your booking has reached Karine, with everything you wrote. She will be in touch. If you want to message her yourself, text her on {phone}. Your message is below if you want to copy it.",
+
       // The messages app opened but we could not record it. The text is the real path here.
       smsHeading: "One last step",
       smsBody: "Your messages app has opened with your booking in it. Please press send there, because that is what reaches Karine.",
@@ -760,8 +806,10 @@ const base = {
     // collection, not only in a policy page they may never open. Shown under the button.
     // Rewritten 2026-12-08 with sendFullDetails: it must say exactly what the form now
     // records, and the "90 days" is the platform manifest's keep_days for this site.
+    // Last sentence rewritten later on 2026-12-08 with booking.sendPhoto: it said "Your photo is
+    // never uploaded.", which stopped being true. The sentences before it are unchanged.
     // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
-    collectionNotice: "When you send this, we record your name, your phone number, the choices you ticked, what you write in the two boxes, how you will pay, and the message the form writes for you. That way Karine gets your booking even if your messages app does not open. Your booking is sent to her by text message and kept in her private booking system. What you write in the two boxes, and that message, are deleted from it after 90 days. Your photo is never uploaded.",
+    collectionNotice: "When you send this, we record your name, your phone number, the choices you ticked, what you write in the two boxes, how you will pay, and the message the form writes for you. That way Karine gets your booking even if your messages app does not open. Your booking is sent to her by text message and kept in her private booking system. What you write in the two boxes, and that message, are deleted from it after 90 days. If you choose a photo, it is sent to Karine too. It is kept in her private booking system, so she has it even if your own message does not arrive. She uses it only to get ready for your session. She deletes it after your session, and it is removed by itself after 90 days at the latest. The people who run that system for her can get to it to keep it working. It is never posted, shared or used for anything else. You can choose no photo here and text it to her instead.",
 
     // Shown on the button while the enquiry is in flight. Without it the button simply
     // greys out for up to a few seconds on a slow connection, which is exactly when
@@ -869,10 +917,12 @@ const base = {
               "Whatever you choose to tell me: the days and times that suit you, what you would like me to look at, your questions, and anything you share in a message or during your session. That can include things about your health, your relationships and how you are feeling.",
               "A postal address, but only if you have ordered a pendulum and need it sent to you."
             ],
-            // Last sentence rewritten 2026-12-08: the booking form now records the two message
-            // boxes too (booking.sendFullDetails). The first three sentences are unchanged.
+            // Rewritten 2026-12-08: the booking form now records the two message boxes too
+            // (booking.sendFullDetails). Its last sentence was rewritten again later that day
+            // (booking.sendPhoto): it said the selfie reaches me only in the visitor's own
+            // message, which stopped being true. Everything before it is unchanged.
             // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
-            after: ["That is the lot, and there is no account to create. When you press send on the booking form, your name, your phone number and the choices you ticked are recorded, that is the session, whether it is in person or online, and the days and times that suit you. That way I can reply to you even if your phone's messaging app does not open. What you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you are recorded too, so I get your whole booking. Your selfie is not part of that record: it reaches me only in the message you send yourself."]
+            after: ["That is the lot, and there is no account to create. When you press send on the booking form, your name, your phone number and the choices you ticked are recorded, that is the session, whether it is in person or online, and the days and times that suit you. That way I can reply to you even if your phone's messaging app does not open. What you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you are recorded too, so I get your whole booking. If you choose a photo in the form, it is sent to me too, so I have it even if your own message does not arrive."]
           },
           {
             h: "Why I collect it",
@@ -885,7 +935,12 @@ const base = {
             h: "Your selfie",
             p: [
               "Before a reading I ask for a fresh selfie so I can tune into your energy and sense what Spirit may wish to bring through. Preparing for your session is the only thing it is ever used for.",
-              "I delete your photo once your session is finished. It is not filed away, not kept on a computer, not posted anywhere and not shown to anyone."
+              // Rewritten 2026-12-08 (booking.sendPhoto). It said the photo is not kept on a
+              // computer and not shown to anyone; a photo chosen in the form is now kept in her
+              // private booking system, which the people who run it can reach. Its first
+              // sentence is unchanged, word for word.
+              // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+              "I delete your photo once your session is finished. If you choose it in the booking form, it is kept in my private booking system until then. That way I have it even if your own message does not arrive. It is removed from that system by itself after 90 days at the latest. The people who run that system for me can get to it, because they need to in order to keep it working. Your photo is not posted anywhere, not shared and not used for anything else. If you would rather it did not go through my website, choose no photo in the form and text it to me instead."
             ]
           },
           {
@@ -914,8 +969,11 @@ const base = {
               // recorded. It now says how the booking reaches her, including the overseas
               // messaging company (Twilio, United States), which is a cross-border disclosure
               // under APP 8 and has to be stated. Also true before today for the name and number.
+              // Its third sentence was rewritten again later on 2026-12-08 (booking.sendPhoto): it
+              // said the selfie is never recorded by the website. The photo is uploaded straight
+              // to her booking system, not texted, so the messaging company sentence still holds.
               // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
-              "The booking is sent to me as a text message by the messaging company my website people use. That company is based in the United States, so the message passes through their systems on its way to me. Your selfie is never recorded by the website: it reaches me only in the message you send yourself, which is why I ask you to press send as well. If you would rather not put something in the form, you can book by text or phone instead on {phone}.",
+              "The booking is sent to me as a text message by the messaging company my website people use. That company is based in the United States, so the message passes through their systems on its way to me. If you choose a photo in the form, the website sends it to me as well, so I have it even if your own message does not arrive. If you would rather not put something in the form, you can book by text or phone instead on {phone}.",
               "Every Order button still works the old way: it writes a message for you and opens your messaging app, and nothing reaches me until you have pressed send yourself.",
               "The one thing the site loads from somewhere else is the typeface it is set in, which comes from Google Fonts."
             ]
@@ -928,8 +986,10 @@ const base = {
               // system can reach it to keep it working. The two message boxes and the copy of the
               // message now have their own 90-day limit (the platform's keep_days for this site);
               // the two-year sentence for the rest of an enquiry is unchanged in substance.
+              // One sentence added later on 2026-12-08 (booking.sendPhoto), before the two-year
+              // one, so "the rest of an enquiry" cannot be read as including the photo.
               // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
-              "The booking details the website records for me are held in the client system my website people run for me, here in Australia. I am the one who reads them, and the people who run that system for me can also get to them, because they need to in order to keep it working. In that system, what you wrote in the two message boxes and the copy of your message are deleted after 90 days. I keep the rest of an enquiry for two years so that I can find you again if you come back, and then it is deleted.",
+              "The booking details the website records for me are held in the client system my website people run for me, here in Australia. I am the one who reads them, and the people who run that system for me can also get to them, because they need to in order to keep it working. In that system, what you wrote in the two message boxes and the copy of your message are deleted after 90 days. A photo you chose in the form is deleted after your session, and after 90 days at the latest. I keep the rest of an enquiry for two years so that I can find you again if you come back, and then it is deleted.",
               "Your selfie is deleted after your session. Anything else I keep only for as long as I genuinely need it, and then I get rid of it."
             ]
           },
