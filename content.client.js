@@ -2,7 +2,7 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
 // Applied Intelligence Client Content Studio
 // build: publish (live)
-// content-hash e84774aa89b6e590
+// content-hash a00bd8ddc580a31b
 // ============================================================
 // Every key below came from the site manifest. Anything not listed here keeps the value
 // in content.js, which stays the authored source of truth.
@@ -316,6 +316,46 @@ export const overrides = {
       {
         "author": "Violet M.",
         "quote": "Karine gave me amazing guidance during a difficult period in my life. Her intuition was spot on . The most accurate & down to earth phychic.  Highly recommended 👌",
+        "source": "google"
+      },
+      {
+        "author": "Catherine H.",
+        "quote": "Karine's reading for me was insightful and gave me so much clarity. She picked up on things that no one else could've known - it was almost like she picked it out from my mind. She is so warm and nurturing and created a safe space during my session. Can't wait to have another reading with Karine in the future. Thank you again.",
+        "source": "google"
+      },
+      {
+        "author": "Jenny F.",
+        "quote": "Thank you Karine, you nailed it. It was great when I arrived u had two pages already done. Thank you agin",
+        "source": "google"
+      },
+      {
+        "author": "Leisa O.",
+        "quote": "I had my 1st reading with Karine in August this year and she was spot on in what was happening in my life and what did happen afterwards..!! So good that I returned for a healing and Reiki session where once again I was greeted with such warmth and compassion!! I walked away feelling alot lighter than when I walked in thats for sure !\nShe is highly recommended and I have re booked for my second healing / reiki session.\nDo your self a favour and book a Reading or a healing ✨️ 💖🌈✨️",
+        "source": "google"
+      },
+      {
+        "author": "Sally G.",
+        "quote": "I have had the pleasure of having several readings with Karine - online and in person. She is a gifted reader who has a warm and welcoming presence, the readings are always delivered thoughtfully and positively and I have personally found them to always resonate -I can highly recommend Karine if you are looking for wisdom and guidance as to your next steps. I will be back for another reading soon! thanks so much Karine X",
+        "source": "google"
+      },
+      {
+        "author": "Sue J.",
+        "quote": "Not my first reading with Karine and I’m sure not the last either. I’ve come away today feeling uplifted and with a sense of reassurance. I’m on the right path and yes there are more decisions for me to make. However, there was lots of positives and encouragement. I really appreciate your wisdom and your gift Karine, as you share the messages and downloads that come through you. We all need a Karine in our lives to be able to give us the clarity and point out the sign posts as we travel this journey called life. With love and gratitude. Sue J",
+        "source": "google"
+      },
+      {
+        "author": "Anastacia P.",
+        "quote": "Karine is wonderful and very gifted. She gave a very accurate reading I would recommend her services and will be using her again🤍🤍🤍",
+        "source": "google"
+      },
+      {
+        "author": "Annemarie W.",
+        "quote": "Karine was so peaceful and caring and absolutely spot on.\nKarine connected me with my mum which is very emotional but also very healing 🙏\nKarine also helped guide me with what comes next in my life. I know that it's ultimately my decision but it's lovely to have validation. I would highly recommend booking some time with Karine.\nThank you Karine for your time with me and also sharing your wonderful gift.",
+        "source": "google"
+      },
+      {
+        "author": "Stephen F.",
+        "quote": "Wow thank you Karine,\nIf you are struggling or just need some clarity in your life do your self a favor and contact Karine get some answers and guidance.",
         "source": "google"
       },
       {
