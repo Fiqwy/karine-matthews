@@ -416,9 +416,9 @@ const base = {
     // short link from her Google Business Profile, supplied by Nicholas. It opens
     // Google's own review form in a new tab; nothing is collected on this site.
     // A review written there appears on her Google profile only — to show it
-    // here too, copy it into `items` below with
-    // source: "Publicly shared on her Google Business Profile". Set `href` to a
-    // CONFIRM placeholder (or delete it) and the whole block hides itself.
+    // here too it is added to `quotes` below with source: "google" (she does this
+    // herself from her content portal's "Check Google for new reviews"). Set `href`
+    // to a CONFIRM placeholder (or delete it) and the whole block hides itself.
     reviewCta: {
       // ⭐ KARINE'S OWN WORDS, verbatim (via Nicholas, 2026-09-30). Do not tidy.
       // `body` is two paragraphs; renderVoicesCta() runs it through paras().
@@ -452,30 +452,52 @@ const base = {
     // policy is "anonymous unless they chose to publish a review themselves". Her
     // copy is not to be changed. What makes the policy legible on the page is the
     // `source` field below:
-    //   • `source` set  → a publicly posted review. Named, with a quiet source line.
-    //   • `source` absent → private feedback texted to her. Anonymous, no source line.
-    // Never put a `source` on an anonymous item, and never publish a named item
-    // without one. `service` stays what it has always been: the session type.
-    items: [
-      { quote: "I've seen Karine twice and I highly recommend! Both readings were incredibly insightful and accurate - she will tell you what you need to hear! Book a reading asap!!", name: "Olivia S.", source: "Publicly shared on her Facebook page" },
-      { quote: "Thank you Karine for the two amazing readings I have had from you (the last one luckily enough to be in person!)\n\nI have had many readings over the years from different people and I found Karine to be warm and welcoming and very intuitive she was totally spot on with her information and has an incredible and unique gift, I highly recommend a session with her and I will definitely be back ! Thank you so much lovely ❤️", name: "Sally G.", source: "Publicly shared on her Facebook page" },
-      { quote: "Absolutely beautiful reading. It resonated deeply with my own experiences and the connections I have with my loved ones.\n\nKarine provides warmth, compassion and respect. She creates a safe place when seeking spiritual guidance.\n\nThank you for such a caring and heartfelt experience. I highly recommend this to anyone seeking an authentic and uplifting reading. 💗💗", name: "Shontelle A.", source: "Publicly shared on her Facebook page" },
-      { quote: "Karine was so accurate and gave me so much clarity with my reading. She is such a lovely soul and has an amazing gift. I can't recommend enough ✨", name: "Sharna S.", source: "Publicly shared on her Facebook page" },
-      { quote: "I recently had a reading with Karine and was genuinely impressed by her intuitive abilities. She has a warm, compassionate nature and made me feel comfortable from the very beginning. The insights she shared were incredibly accurate, thoughtful, and delivered with care. Karine has a remarkable gift as a psychic medium, providing guidance and connections that felt meaningful and authentic. Her reading offered clarity, reassurance, and several validations that resonated deeply with me.\nI highly recommend Karine to anyone seeking spiritual guidance, insight, or a connection with loved ones in spirit. Thank you, Karine, for such a positive and uplifting experience. 💜✨", name: "Kel S.", source: "Publicly shared on her Facebook page" },
-      { quote: "Karine has a beautiful, calming energy that made me feel so at ease during my reading. She was spot on with so many things that came through during the session. Infact, she spoke about my questions before I even had to speak them out loud. I walked away feeling very positive, seen and cared for. I would recommend Karine to anyone looking for some guidance", name: "Karen P.", source: "Publicly shared on her Facebook page" },
-      // ⚠️ HELD BACK, ON PURPOSE. This is the full verbatim Facebook review whose
-      // reviewer's name was cut off in Karine's screenshot. renderVoices() skips
-      // any item whose `name` contains "CONFIRM", so it is NOT published: we will
-      // not invent a name for her, and we will not quietly file a named public
-      // review under "A recent client" as if it were anonymous.
-      // It replaces the shortened, anonymised paraphrase of this same review that
-      // sat here until 2026-08-10 — her own wording supersedes ours.
-      // ⏭️ Get the name from her, drop it in, delete this comment.
-      { quote: "I had such a beautiful experience and would highly recommend a reading.\n\nFrom the moment I arrived, I felt completely welcomed and comfortable. She took the time to really listen, never made me feel rushed, and went into so much detail throughout the reading.\n\nThere were several things she picked up that were incredibly accurate, including aspects of my health and where I'm currently at in my life, which genuinely surprised me. More than anything, the reading gave me clarity, reassurance, and confidence in the direction I'm heading.\n\nI left feeling lighter, more grounded, and with a renewed sense of purpose. Whether you're looking for guidance, reassurance, or are simply curious, I would absolutely recommend booking a reading. My partner also had a reading and it was his first one, he left with a very open mind and had a lot more clarity. Thank you again for such a thoughtful and meaningful experience. 💗", name: "CONFIRM — name not captured in the screenshot", source: "Publicly shared on her Facebook page" },
+    //   • `source: "google" | "facebook" | "instagram"` → a publicly posted review.
+    //     Named (first name + last initial), with a quiet source line.
+    //   • `source: "direct"` → private feedback sent to her. ALWAYS shown as
+    //     "A recent client" with no source line, whatever `author` says.
+    // `service` stays what it has always been: the session type.
+    //
+    // 🔁 SHAPE CHANGE (2026-12-08). This list was `items` ({quote, name, source as a
+    // sentence}) and only Applied Intelligence could change it. It is now `quotes`
+    // ({quote, author, source key, service?}) so Karine can add her own reviews from
+    // her content portal: what she publishes there replaces this whole array through
+    // content.client.js. script.js turns the source key into the same sentence the
+    // page has always shown. The words of every review are unchanged.
+    quotes: [
+      // ⭐ HER GOOGLE REVIEWS (added 2026-12-08), verbatim from her Google Business
+      // Profile "Reconnect with Karine S Matthews" as shown publicly that day: the three
+      // most recent. Spelling and spacing are the reviewers' own and are NOT tidied.
+      // These went live by hand first (commit 5aabd0b, in the old `items` shape); from
+      // here on she adds Google reviews herself from her content portal.
+      { quote: "Karine shared such clarity from her guides during our reading. She was able to accurately read my energy and offer insight I was looking for. I highly recommend Karine. ✨️", author: "Michelle M.", source: "google" },
+      { quote: "I loved connecting one-on-one with Karine, and very much appreciated her presence, and comprehensive insights. I would recommend her to anyone thinking of getting a reading, she is amazing!", author: "Rupi B.", source: "google" },
+      { quote: "Karine gave me amazing guidance during a difficult period in my life. Her intuition was spot on . The most accurate & down to earth phychic.  Highly recommended 👌", author: "Violet M.", source: "google" },
+      { quote: "I've seen Karine twice and I highly recommend! Both readings were incredibly insightful and accurate - she will tell you what you need to hear! Book a reading asap!!", author: "Olivia S.", source: "facebook" },
+      { quote: "Thank you Karine for the two amazing readings I have had from you (the last one luckily enough to be in person!)\n\nI have had many readings over the years from different people and I found Karine to be warm and welcoming and very intuitive she was totally spot on with her information and has an incredible and unique gift, I highly recommend a session with her and I will definitely be back ! Thank you so much lovely ❤️", author: "Sally G.", source: "facebook" },
+      { quote: "Absolutely beautiful reading. It resonated deeply with my own experiences and the connections I have with my loved ones.\n\nKarine provides warmth, compassion and respect. She creates a safe place when seeking spiritual guidance.\n\nThank you for such a caring and heartfelt experience. I highly recommend this to anyone seeking an authentic and uplifting reading. 💗💗", author: "Shontelle A.", source: "facebook" },
+      { quote: "Karine was so accurate and gave me so much clarity with my reading. She is such a lovely soul and has an amazing gift. I can't recommend enough ✨", author: "Sharna S.", source: "facebook" },
+      { quote: "I recently had a reading with Karine and was genuinely impressed by her intuitive abilities. She has a warm, compassionate nature and made me feel comfortable from the very beginning. The insights she shared were incredibly accurate, thoughtful, and delivered with care. Karine has a remarkable gift as a psychic medium, providing guidance and connections that felt meaningful and authentic. Her reading offered clarity, reassurance, and several validations that resonated deeply with me.\nI highly recommend Karine to anyone seeking spiritual guidance, insight, or a connection with loved ones in spirit. Thank you, Karine, for such a positive and uplifting experience. 💜✨", author: "Kel S.", source: "facebook" },
+      { quote: "Karine has a beautiful, calming energy that made me feel so at ease during my reading. She was spot on with so many things that came through during the session. Infact, she spoke about my questions before I even had to speak them out loud. I walked away feeling very positive, seen and cared for. I would recommend Karine to anyone looking for some guidance", author: "Karen P.", source: "facebook" },
       // Reflections she shared privately, kept anonymous at her request.
-      { quote: "Thank you so much for today. I was in shock and speechless, just content in knowing that my loved ones came through and that they are around me. It gave me so much more clarity. You are amazing at what you do!", name: "A recent client", service: "Mediumship reading", featured: true },
-      { quote: "Thank you so much for such a good reading. You have helped me feel more grounded and have a bit more clarity.", name: "A recent client", service: "Psychic reading" },
-      { quote: "I just wanted to say thank you again for your guidance and kindness. I really needed that. You have such an amazing gift.", name: "A recent client", service: "Reading" }
+      { quote: "Thank you so much for such a good reading. You have helped me feel more grounded and have a bit more clarity.", author: "A recent client", source: "direct", service: "Psychic reading" },
+      { quote: "I just wanted to say thank you again for your guidance and kindness. I really needed that. You have such an amazing gift.", author: "A recent client", source: "direct", service: "Reading" }
+    ],
+    // ⭐ THE ONE REFLECTION SHOWN HIGH ON THE PAGE (#proof-early), read by
+    // renderEarlyProof(). It is NOT in `quotes`, so it never repeats in the rail and
+    // it is not reachable from her content portal: removing it would hide a whole
+    // section of the page. Private feedback, so it stays "A recent client".
+    featured: { quote: "Thank you so much for today. I was in shock and speechless, just content in knowing that my loved ones came through and that they are around me. It gave me so much more clarity. You are amazing at what you do!", name: "A recent client", service: "Mediumship reading" },
+    // ⚠️ HELD BACK, ON PURPOSE. RENDERED NOWHERE. This is the full verbatim Facebook
+    // review whose reviewer's name was cut off in Karine's screenshot. We will not
+    // invent a name for her, and we will not quietly file a named public review
+    // under "A recent client" as if it were anonymous. It lives outside `quotes`
+    // (the list her content portal can edit) so nothing she or her helper does can
+    // publish it by accident.
+    // ⏭️ Get the name from her, then add it to `quotes` as
+    // { quote, author: "First L.", source: "facebook" } and delete this entry.
+    heldBack: [
+      { quote: "I had such a beautiful experience and would highly recommend a reading.\n\nFrom the moment I arrived, I felt completely welcomed and comfortable. She took the time to really listen, never made me feel rushed, and went into so much detail throughout the reading.\n\nThere were several things she picked up that were incredibly accurate, including aspects of my health and where I'm currently at in my life, which genuinely surprised me. More than anything, the reading gave me clarity, reassurance, and confidence in the direction I'm heading.\n\nI left feeling lighter, more grounded, and with a renewed sense of purpose. Whether you're looking for guidance, reassurance, or are simply curious, I would absolutely recommend booking a reading. My partner also had a reading and it was his first one, he left with a very open mind and had a lot more clarity. Thank you again for such a thoughtful and meaningful experience. 💗", name: "CONFIRM — name not captured in the screenshot", source: "Publicly shared on her Facebook page" }
     ]
   },
 
@@ -590,15 +612,33 @@ const base = {
     // Because the site had no server anywhere in the path, there was no record that the
     // woman had ever been here, and her enquiry could not be recovered.
     //
-    // So the booking now posts here FIRST and opens the messages app second. The text
-    // still carries everything; this carries enough for Karine to ring them back.
-    //
-    // ⚠️ WHAT GOES TO THE SERVER IS DELIBERATELY NARROW: name, phone, and the choices
-    // made with radio buttons. The "focus" and "questions" boxes below invite grief,
-    // health and relationship disclosures, and Karine is very likely an APP entity
-    // holding sensitive information, so that text travels ONLY in her own message app
-    // and is never stored. Do not widen this without rewriting legal.privacy first.
+    // So the booking now posts here FIRST and opens the messages app second.
     leadEndpoint: "https://donny.appliedintelligence.biz/api/webhook/site-lead",
+
+    // ⭐ THE WHOLE BOOKING GOES TO THE SERVER TOO (changed 2026-12-08).
+    //
+    // Until 8 Dec 2026 only the name, the phone number and the radio-button choices were
+    // posted, on purpose: the "focus" and "questions" boxes invite grief, health and
+    // relationship disclosures, and Karine is very likely an APP entity holding sensitive
+    // information, so that text travelled only in the visitor's own message. Then a real
+    // booking reached her dashboard with no message behind it, because the visitor never
+    // pressed Send, and she was left with a name, a number and nothing else. Nicholas asked
+    // that she gets the full booking every time, and only the server can promise that.
+    //
+    // So with this true the POST also carries what they wrote in the two boxes, how they are
+    // paying, whether a photo is coming ("sending" / "not_yet", never the photo), and the
+    // exact message their own app opens with. The platform keeps those apart from the
+    // enquiry record, texts her the booking, and deletes the typed part after 90 days. The
+    // messages app still opens exactly as before: it is the only way the photo can travel,
+    // and it lets her reply in the same thread.
+    //
+    // ⚠️ TWO SWITCHES, ONE DECISION. The platform only keeps any of this when its own manifest
+    // for this site says `"booking_details": {"keep": true, ...}`; otherwise it quietly ignores
+    // the extra fields. Its reply never says which, on purpose, so this site cannot tell. Turn
+    // the two on (or off) TOGETHER, and only once Karine has read and approved the privacy
+    // wording below, because booking.outcome, booking.collectionNotice and legal.privacy all
+    // now say she receives the whole booking.
+    sendFullDetails: true,
     leadSlug: "karine-matthews",                     // same slug the visitor beacon uses
     phone: "0404 098 706",
     phoneHref: "tel:+61404098706",
@@ -683,13 +723,24 @@ const base = {
     // it did. Stating it as fact would just be a different false sentence.
     outcome: {
       // Stored AND the messages app opened. The best case, and still not a promise that
-      // she has pressed send, because she has not.
-      bothHeading: "Your enquiry is with Karine",
-      bothBody: "Your messages app has opened with your booking in it. Press send there when you are ready. Karine has your enquiry either way, so nothing is lost.",
+      // the visitor has pressed send, because nobody knows that.
+      //
+      // ⚠️ REWORDED TWICE ON 2026-12-08. In the morning these said the server held only the
+      // name, the number and the ticked choices, so the rest "only reaches her in that
+      // message", and asked them to press Send. That was true then. Since sendFullDetails
+      // (above), a stored booking IS the whole booking, so that sentence would now be false
+      // and would push people to send a message they no longer need to. What is still true:
+      // pressing Send is how a photo gets to her, and how they talk to her directly. Never
+      // claim the visitor's own text was sent: nothing can see whether they pressed Send.
+      // These two depend on the platform switch being on (see sendFullDetails).
+      // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+      bothHeading: "Karine has your booking",
+      bothBody: "Your booking has reached Karine, with everything you wrote. Your messages app has opened too. Press Send there if you want to send your photo or message her yourself.",
 
       // Stored, but the messages app never opened. This is the case that used to vanish.
-      storedHeading: "Your enquiry is with Karine",
-      storedBody: "Karine has your booking request and will be in touch. If your messages app did not open, or you would like to add anything, copy your message below and text her on {phone}.",
+      // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+      storedHeading: "Karine has your booking",
+      storedBody: "Your booking has reached Karine, with everything you wrote. She will be in touch. If you want to send your photo or message her yourself, text her on {phone}. Your message is below if you want to copy it.",
 
       // The messages app opened but we could not record it. The text is the real path here.
       smsHeading: "One last step",
@@ -707,7 +758,10 @@ const base = {
 
     // ⚖️ APP 5 asks that people are told what is being collected AT the point of
     // collection, not only in a policy page they may never open. Shown under the button.
-    collectionNotice: "When you send this, your name, your phone number and the choices you ticked above are recorded, that is the session, whether it is in person or online, and the times that suit you. That way Karine can reply even if your messages app does not open. What you have written in the two message boxes is not recorded here, and neither is your photo. Those go only in your own message.",
+    // Rewritten 2026-12-08 with sendFullDetails: it must say exactly what the form now
+    // records, and the "90 days" is the platform manifest's keep_days for this site.
+    // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+    collectionNotice: "When you send this, we record your name, your phone number, the choices you ticked, what you write in the two boxes, how you will pay, and the message the form writes for you. That way Karine gets your booking even if your messages app does not open. Your booking is sent to her by text message and kept in her private booking system. What you write in the two boxes, and that message, are deleted from it after 90 days. Your photo is never uploaded.",
 
     // Shown on the button while the enquiry is in flight. Without it the button simply
     // greys out for up to a few seconds on a slow connection, which is exactly when
@@ -781,7 +835,10 @@ const base = {
   // number lives in exactly one place.
   legal: {
     // ⏭️ Bump this whenever you change the wording of any document below.
-    updated: "16 September 2026",
+    // Bumped for the booking-form rewrite of the privacy policy (see the DRAFT notes in it).
+    // When Karine approves it, set this to the day it actually goes live.
+    // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+    updated: "8 December 2026",
     updatedLabel: "Last updated",
     backLabel: "Back to the site",
     // Order here drives the footer links and the cross-links between the pages.
@@ -812,7 +869,10 @@ const base = {
               "Whatever you choose to tell me: the days and times that suit you, what you would like me to look at, your questions, and anything you share in a message or during your session. That can include things about your health, your relationships and how you are feeling.",
               "A postal address, but only if you have ordered a pendulum and need it sent to you."
             ],
-            after: ["That is the lot, and there is no account to create. When you press send on the booking form, your name, your phone number and the choices you ticked are recorded, that is the session, whether it is in person or online, and the days and times that suit you. That way I can reply to you even if your phone's messaging app does not open. What you write in the two message boxes, and your selfie, are not part of that record: they reach me only in the message you send yourself."]
+            // Last sentence rewritten 2026-12-08: the booking form now records the two message
+            // boxes too (booking.sendFullDetails). The first three sentences are unchanged.
+            // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+            after: ["That is the lot, and there is no account to create. When you press send on the booking form, your name, your phone number and the choices you ticked are recorded, that is the session, whether it is in person or online, and the days and times that suit you. That way I can reply to you even if your phone's messaging app does not open. What you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you are recorded too, so I get your whole booking. Your selfie is not part of that record: it reaches me only in the message you send yourself."]
           },
           {
             h: "Why I collect it",
@@ -847,8 +907,15 @@ const base = {
             h: "This website",
             p: [
               "My website uses a simple, cookie-free visit counter so I can see how many people visit and how many tap the booking buttons. It sets no cookies, does not follow you to other websites, and cannot identify you personally.",
-              "The booking form is the one part that does send me something. It used to work only by opening your own messaging app, and I have had to change it: on a computer, and on some overseas phones, that never opens, so people believed they had booked with me when I had received nothing at all. Now, when you press send, your name, your phone number and the choices you ticked are recorded for me straight away, that is the session, whether it is in person or online, and the days and times that suit you. Your messaging app still opens with the full message for you to send.",
-              "What you type into the two message boxes, the ones asking what you would like me to look at and what your questions are, is never recorded by the website. Neither is your selfie. Those reach me only in the message you send yourself, which is why I ask you to press send as well.",
+              // Third sentence rewritten 2026-12-08 to list everything the form now records.
+              // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+              "The booking form is the one part that does send me something. It used to work only by opening your own messaging app, and I have had to change it: on a computer, and on some overseas phones, that never opens, so people believed they had booked with me when I had received nothing at all. Now, when you press send, your whole booking is recorded for me straight away: your name, your phone number, the choices you ticked (that is the session, whether it is in person or online, and the days and times that suit you), what you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you. Your messaging app still opens with the full message for you to send.",
+              // Whole paragraph rewritten 2026-12-08. It used to promise the two boxes were never
+              // recorded. It now says how the booking reaches her, including the overseas
+              // messaging company (Twilio, United States), which is a cross-border disclosure
+              // under APP 8 and has to be stated. Also true before today for the name and number.
+              // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+              "The booking is sent to me as a text message by the messaging company my website people use. That company is based in the United States, so the message passes through their systems on its way to me. Your selfie is never recorded by the website: it reaches me only in the message you send yourself, which is why I ask you to press send as well. If you would rather not put something in the form, you can book by text or phone instead on {phone}.",
               "Every Order button still works the old way: it writes a message for you and opens your messaging app, and nothing reaches me until you have pressed send yourself.",
               "The one thing the site loads from somewhere else is the typeface it is set in, which comes from Google Fonts."
             ]
@@ -857,7 +924,12 @@ const base = {
             h: "How I look after it, and how long I keep it",
             p: [
               "I take reasonable steps to keep what you share with me safe, private and out of anyone else's hands.",
-              "The booking details the website records for me are held in the client system my website people run for me, here in Australia, and only I can see mine. I keep an enquiry for two years so that I can find you again if you come back, and then it is deleted.",
+              // Rewritten 2026-12-08. "Only I can see mine" overclaimed: the people who run the
+              // system can reach it to keep it working. The two message boxes and the copy of the
+              // message now have their own 90-day limit (the platform's keep_days for this site);
+              // the two-year sentence for the rest of an enquiry is unchanged in substance.
+              // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
+              "The booking details the website records for me are held in the client system my website people run for me, here in Australia. I am the one who reads them, and the people who run that system for me can also get to them, because they need to in order to keep it working. In that system, what you wrote in the two message boxes and the copy of your message are deleted after 90 days. I keep the rest of an enquiry for two years so that I can find you again if you come back, and then it is deleted.",
               "Your selfie is deleted after your session. Anything else I keep only for as long as I genuinely need it, and then I get rid of it."
             ]
           },

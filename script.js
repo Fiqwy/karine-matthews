@@ -324,9 +324,10 @@ function renderIntro() {
 function renderEarlyProof() {
   const section = $('#proof-early');
   if (!section) return;
-  const items = (content.testimonials && content.testimonials.items) || [];
-  const feat = items.find(q => q.featured);
-  if (!feat) { section.hidden = true; return; }   // honest: no featured quote → no section
+  // `featured` is its own key (2026-12-08), separate from the `quotes` list her
+  // content portal edits, so adding or removing a review can never hide this section.
+  const feat = content.testimonials && content.testimonials.featured;
+  if (!feat || !feat.quote) { section.hidden = true; return; }   // honest: no featured quote → no section
   section.hidden = false;
   $('#proofEarlyQuote').textContent = feat.quote;
   $('#proofEarlyMeta').textContent = [feat.name, feat.service].filter(Boolean).join(' · ');
@@ -693,16 +694,81 @@ function renderVouchers() {
   update();
 }
 
+// Where a review was publicly left, in this site's own words. `direct` (private
+// feedback sent to Karine) deliberately has NO entry, so it gets no source line.
+// Anything unrecognised gets no line either, rather than printing a raw key at a visitor.
+const VOICE_SOURCES = {
+  google: 'Publicly shared on her Google Business Profile',
+  facebook: 'Publicly shared on her Facebook page',
+  instagram: 'Publicly shared on her Instagram'
+};
+// Private feedback is ALWAYS shown anonymously, whatever was typed as the author.
+// That is the policy her own intro copy describes, enforced here rather than trusted.
+const VOICE_ANON = 'A recent client';
+
+// One review card. Built with createElement + textContent, not an innerHTML template:
+// since 2026-12-08 these words can come from her content portal (and from reviews
+// imported from Google), and text that can never be parsed as markup is a stronger
+// guarantee than a server that promises to have stripped it. The DOM it produces is
+// the same structure the old template made, class for class.
+function voiceCard(q, i) {
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const card = el('article', 'voice-card is-clamped');
+  card.setAttribute('data-reveal', '');
+
+  const mark = el('span', 'voice-quote-mark', '“');
+  mark.setAttribute('aria-hidden', 'true');
+  card.appendChild(mark);
+
+  // Her reviewers write in paragraphs too: split on blank lines exactly as paras() does.
+  const quote = el('div', 'voice-quote');
+  quote.id = `voiceQuote${i}`;
+  String(q.quote || '').split(/\n{2,}/).forEach(t => quote.appendChild(el('p', 'voice-quote-p', t.trim())));
+  card.appendChild(quote);
+
+  const more = el('button', 'voice-more');
+  more.type = 'button';
+  more.setAttribute('aria-expanded', 'false');
+  more.setAttribute('aria-controls', quote.id);
+  more.appendChild(el('span', 'voice-more-label', 'Read the rest'));
+  const chev = el('span', 'voice-more-chev');
+  chev.setAttribute('aria-hidden', 'true');
+  more.appendChild(chev);
+  card.appendChild(more);
+
+  const isPrivate = q.source === 'direct';
+  const meta = el('div', 'voice-meta');
+  meta.appendChild(el('span', 'voice-name', isPrivate ? VOICE_ANON : q.author));
+  if (q.service) meta.appendChild(el('span', 'voice-service', q.service));
+  const sourceLine = isPrivate ? '' : (VOICE_SOURCES[q.source] || '');
+  if (sourceLine) {
+    const src = el('span', 'voice-source');
+    const dot = el('span', 'voice-source-dot');
+    dot.setAttribute('aria-hidden', 'true');
+    src.appendChild(dot);
+    src.appendChild(document.createTextNode(sourceLine));
+    meta.appendChild(src);
+  }
+  card.appendChild(meta);
+  return card;
+}
+
 function renderVoices() {
   const t = content.testimonials;
   const section = $('#voices');
-  // The featured quote is surfaced up top (early proof) — exclude it here so it never repeats.
-  // A quote whose `name` is still a CONFIRM placeholder is held back entirely
+  // `quotes` is the ONE list of reviews shown in the rail (2026-12-08). The featured
+  // reflection up top and the held-back review live in their own keys (`featured`,
+  // `heldBack`), so neither can repeat here or be published from here.
+  // Belt and braces: an entry whose author is still a CONFIRM placeholder is skipped
   // (same rule renderSchema() uses for CONFIRM URLs). We will not invent an
   // attribution, and we will not pass a named public review off as anonymous.
-  const gridItems = ((t && Array.isArray(t.items)) ? t.items : [])
-    .filter(q => !q.featured)
-    .filter(q => q.name && !/CONFIRM/.test(q.name));
+  const gridItems = ((t && Array.isArray(t.quotes)) ? t.quotes : [])
+    .filter(q => q && q.quote && q.author && !/CONFIRM/.test(q.author));
   const proofPoints = (t && Array.isArray(t.proofPoints)) ? t.proofPoints : [];
   const hasReal = gridItems.length > 0;
   // Honest empty state: nothing real to show and no proof points → no section.
@@ -715,30 +781,17 @@ function renderVoices() {
     // Her reviewers write in paragraphs too, so quotes go through paras().
     // The container is a <div> because paras() emits <p> (no <p> inside <p>).
     //
-    // ATTRIBUTION (2026-08-10): these quotes are a MIX and the difference is
-    // shown, not hidden. An item with a `source` is a review the person chose to
-    // publish themselves on her Facebook page, so it carries a name AND a quiet
-    // source line. An item without one is private feedback texted to her, stays
+    // ATTRIBUTION (2026-08-10, kept 2026-12-08): these quotes are a MIX and the
+    // difference is shown, not hidden. A review the person chose to publish
+    // themselves (source google / facebook / instagram) carries a name AND a quiet
+    // source line. Private feedback sent to her (source direct) stays
     // "A recent client" and gets NO source line. That is exactly the policy
     // Karine describes in her own intro copy above the grid.
     //
     // Every card renders `is-clamped` + a Read-the-rest button; initVoiceClamp()
     // then MEASURES and strips the class off any quote that already fits, so the
     // button only ever appears where words are actually hidden.
-    $('#voicesGrid').innerHTML = gridItems.map((q, i) => `
-      <article class="voice-card is-clamped" data-reveal>
-        <span class="voice-quote-mark" aria-hidden="true">“</span>
-        <div class="voice-quote" id="voiceQuote${i}">${paras(q.quote, 'voice-quote-p')}</div>
-        <button type="button" class="voice-more" aria-expanded="false" aria-controls="voiceQuote${i}">
-          <span class="voice-more-label">Read the rest</span>
-          <span class="voice-more-chev" aria-hidden="true"></span>
-        </button>
-        <div class="voice-meta">
-          <span class="voice-name">${q.name}</span>
-          ${q.service ? `<span class="voice-service">${q.service}</span>` : ''}
-          ${q.source ? `<span class="voice-source"><span class="voice-source-dot" aria-hidden="true"></span>${q.source}</span>` : ''}
-        </div>
-      </article>`).join('');
+    $('#voicesGrid').replaceChildren(...gridItems.map(voiceCard));
   } else {
     // Honest proof points until real quotes are supplied.
     $('#voicesGrid').innerHTML = proofPoints.map(p => `
@@ -1615,9 +1668,14 @@ function renderBooking() {
       // and the request flies in parallel. We await its result afterwards, when all it
       // decides is which sentence to show.
       //
-      // Only the contact details and the choices made with radio buttons. `focus` and
-      // `questions` are deliberately absent — see the warning on booking.leadEndpoint.
-      const pending = postLead({
+      // The contact details and the choices made with radio buttons, always. Since
+      // 2026-12-08, when content.booking.sendFullDetails is true, the whole booking as well:
+      // what they typed in the two boxes, how they are paying, whether a photo is coming, and
+      // the exact message their own app is being opened with. A real booking reached Karine
+      // that day with nothing behind it, because the visitor never pressed Send. See the note
+      // on booking.sendFullDetails. The PHOTO itself is still never sent anywhere: `photo` is
+      // only "sending" or "not_yet", a fact about the visitor's own phone.
+      const lead = {
         slug: content.booking.leadSlug,
         name: name,
         phone: phone,
@@ -1625,7 +1683,15 @@ function renderBooking() {
         format: fmt,
         when: when,
         privacy_consent: true
-      });
+      };
+      if (content.booking.sendFullDetails === true) {
+        lead.focus = firstChars(focus, 700);
+        lead.questions = firstChars(questions, 700);
+        lead.payment = pay;
+        lead.photo = file ? 'sending' : 'not_yet';
+        lead.message_text = firstChars(body, 1600);
+      }
+      const pending = postLead(lead);
       const opened = await openMessagesApp(body);
       const stored = await pending;
       outcome.show({ stored: stored, opened: opened, body: body, file: file });
@@ -1674,6 +1740,16 @@ async function postLead(lead) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// The first `n` characters of a typed answer, counted the way a person counts them.
+//
+// The server caps these too (700 for each box, 1600 for the message) and refuses a request
+// that is too large outright, which would lose the whole booking, so the site shortens first.
+// Array.from walks whole characters: a plain .slice() counts UTF-16 halves and can cut an
+// emoji in two, and half an emoji is a character the server's database cannot store.
+function firstChars(text, n) {
+  return Array.from(String(text || '')).slice(0, n).join('');
 }
 
 // Hand off to the visitor's own messages app, and report whether that happened.
