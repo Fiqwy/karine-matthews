@@ -457,6 +457,15 @@ const base = {
     // Never put a `source` on an anonymous item, and never publish a named item
     // without one. `service` stays what it has always been: the session type.
     items: [
+      // ⭐ HER GOOGLE REVIEWS (added 2026-12-08), verbatim from her Google Business
+      // Profile "Reconnect with Karine S Matthews" as shown publicly that day: the three
+      // most recent (two from November, one from October). Spelling and spacing are the
+      // reviewers' own and are NOT tidied. Same attribution rule as the Facebook reviews
+      // below: first name + last initial, with a source line. No star count is shown.
+      // Newest first, ahead of the older Facebook reviews.
+      { quote: "Karine shared such clarity from her guides during our reading. She was able to accurately read my energy and offer insight I was looking for. I highly recommend Karine. ✨️", name: "Michelle M.", source: "Publicly shared on her Google Business Profile" },
+      { quote: "I loved connecting one-on-one with Karine, and very much appreciated her presence, and comprehensive insights. I would recommend her to anyone thinking of getting a reading, she is amazing!", name: "Rupi B.", source: "Publicly shared on her Google Business Profile" },
+      { quote: "Karine gave me amazing guidance during a difficult period in my life. Her intuition was spot on . The most accurate & down to earth phychic.  Highly recommended 👌", name: "Violet M.", source: "Publicly shared on her Google Business Profile" },
       { quote: "I've seen Karine twice and I highly recommend! Both readings were incredibly insightful and accurate - she will tell you what you need to hear! Book a reading asap!!", name: "Olivia S.", source: "Publicly shared on her Facebook page" },
       { quote: "Thank you Karine for the two amazing readings I have had from you (the last one luckily enough to be in person!)\n\nI have had many readings over the years from different people and I found Karine to be warm and welcoming and very intuitive she was totally spot on with her information and has an incredible and unique gift, I highly recommend a session with her and I will definitely be back ! Thank you so much lovely ❤️", name: "Sally G.", source: "Publicly shared on her Facebook page" },
       { quote: "Absolutely beautiful reading. It resonated deeply with my own experiences and the connections I have with my loved ones.\n\nKarine provides warmth, compassion and respect. She creates a safe place when seeking spiritual guidance.\n\nThank you for such a caring and heartfelt experience. I highly recommend this to anyone seeking an authentic and uplifting reading. 💗💗", name: "Shontelle A.", source: "Publicly shared on her Facebook page" },
