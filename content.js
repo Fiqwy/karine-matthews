@@ -665,6 +665,28 @@ const base = {
     // legal.privacy would then promise an upload that never happens. Turn the two on or off
     // TOGETHER, and only once Karine has approved the DRAFT wording below.
     sendPhoto: true,
+
+    // ⭐ THE MESSAGES APP NO LONGER OPENS BY ITSELF (14 Dec 2026, Nicholas's decision).
+    //
+    // WHY. Since 8 Dec the platform holds the whole booking and texts it to Karine, so the
+    // visitor's own message became a second copy of the same thing. People thought they had to
+    // send it twice, and she could get two texts for one booking. He tested it (a booking with
+    // the message never sent still reached her in full) and agreed to stop opening the app,
+    // "as long as it always gets to her".
+    //
+    // WHAT FALSE DOES. The form waits for the platform's answer. Only when that answer says the
+    // booking was stored AND the platform's text to her phone was accepted (`owner_texted`) does
+    // the page say "Karine has your booking". In every other case (no signal, a timeout, a
+    // refusal, a text that could not go) it shows a gold "Text Karine now" button with the full
+    // booking in it, which opens the messages app on a tap exactly as before. The wording for
+    // all of it is in booking.outcome (the `direct…` and `text…` keys).
+    //
+    // ⚠️ THE NOTES ABOVE THAT SAY "the messages app still opens exactly as before" describe the
+    // flow when this is true or missing. Set it to true (or delete the line) and the 8 Dec flow
+    // is back, untouched: the app opens on every send.
+    // ⚠️ The photo: with no message of their own, the form's upload (sendPhoto) is how a photo
+    // reaches her, in her dashboard. Keep sendPhoto on while this is false.
+    autoOpenMessages: false,
     leadSlug: "karine-matthews",                     // same slug the visitor beacon uses
     phone: "0404 098 706",
     phoneHref: "tel:+61404098706",
@@ -799,7 +821,46 @@ const base = {
       copyButton: "Copy my message",
       copyDone: "Copied",
       copyFailed: "Select the message above and copy it",
-      callLabel: "Call {phone}"
+      callLabel: "Call {phone}",
+
+      // ⭐ THE WORDS WHEN THE MESSAGES APP IS NOT OPENED FOR THEM (14 Dec 2026, shown only
+      // while booking.autoOpenMessages is false). {phone} becomes booking.phone and {name}
+      // the name they typed.
+      //
+      // "Karine has your booking" is shown ONLY when the platform answered that it stored the
+      // booking and that its text to her phone was accepted. Never show it on anything less:
+      // with no message of their own behind it, this sentence is the whole promise.
+      // ⚠️ DRAFT 2026-12-14: needs Karine's own read and yes.
+      directHeading: "Karine has your booking",
+      directBody: "Your booking has reached Karine, with everything you wrote. She will text you back, usually within a day.",
+      // Added to the sentence above when no photo was chosen. Her words for why are in
+      // booking.selfieNote; this only says what to do about it now.
+      directNoPhoto: "You did not add a photo. Karine reads a recent selfie before your session, so please text one to her on {phone}.",
+      // The button label while the booking is in the "Karine has your booking" state.
+      sentLabel: "Sent",
+      // The quiet extra button under that sentence, and the short message it opens with. Short
+      // on purpose: she already has the whole booking, so this must not send it again.
+      textAlsoButton: "Text Karine as well",
+      textAlsoMessage: "Hi Karine, it's {name}. I have just sent you a booking through your website.",
+      // The same button when a photo still has to get to her (none chosen, or it did not upload).
+      textPhotoButton: "Text Karine your photo",
+      textPhotoMessage: "Hi Karine, it's {name}. Here is my photo for the booking I just sent through your website.",
+
+      // Stored in her dashboard, but nothing has made her phone buzz (the platform's text could
+      // not go). The booking is safe, and their own text is what gets it seen straight away.
+      directStoredHeading: "One more step",
+      directStoredBody: "Your booking is saved, but we could not text Karine just now. Please tap the button below and press Send, so she sees it straight away. If nothing opens, text or call her on {phone}. Your message is below to copy.",
+      // Nothing reached the platform at all. Their own text is the only path.
+      directNoneHeading: "This has not reached Karine yet",
+      directNoneBody: "We could not send this from here. Please tap the button below and press Send in your messages app. That is what reaches Karine. If nothing opens, text or call her on {phone}. Your message is below to copy.",
+      // The gold button in those two cases. It opens the messages app with the full booking.
+      textNowButton: "Text Karine now",
+      // Replaces the sentence once that button has opened the messages app.
+      directSmsOpened: "Your messages app has opened with your booking in it. Please press Send there. That is what reaches Karine.",
+      // Added in those two cases when a photo was chosen and was not uploaded: their own text
+      // is then the only thing that reaches her, so the photo has to go in it. It lives here and
+      // not in booking.photo so that block stays exactly as the platform's copy of it.
+      directPhotoAttach: "You chose a photo to go with this. Please attach it to your message before you press Send."
     },
 
     // ⚖️ APP 5 asks that people are told what is being collected AT the point of
@@ -809,7 +870,7 @@ const base = {
     // Last sentence rewritten later on 2026-12-08 with booking.sendPhoto: it said "Your photo is
     // never uploaded.", which stopped being true. The sentences before it are unchanged.
     // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
-    collectionNotice: "When you send this, we record your name, your phone number, the choices you ticked, what you write in the two boxes, how you will pay, and the message the form writes for you. That way Karine gets your booking even if your messages app does not open. Your booking is sent to her by text message and kept in her private booking system. What you write in the two boxes, and that message, are deleted from it after 90 days. If you choose a photo, it is sent to Karine too. It is kept in her private booking system, so she has it even if your own message does not arrive. She uses it only to get ready for your session. She deletes it after your session, and it is removed by itself after 90 days at the latest. The people who run that system for her can get to it to keep it working. It is never posted, shared or used for anything else. You can choose no photo here and text it to her instead.",
+    collectionNotice: "When you send this, we record your name, your phone number, the choices you ticked, what you write in the two boxes, how you will pay, and the message the form writes for you. That way Karine gets your booking without you having to send a text as well. Your booking is sent to her by text message and kept in her private booking system. What you write in the two boxes, and that message, are deleted from it after 90 days. If you choose a photo, it is sent to Karine too. It is kept in her private booking system. She uses it only to get ready for your session. She deletes it after your session, and it is removed by itself after 90 days at the latest. The people who run that system for her can get to it to keep it working. It is never posted, shared or used for anything else. You can choose no photo here and text it to her instead.",
 
     // Shown on the button while the enquiry is in flight. Without it the button simply
     // greys out for up to a few seconds on a slow connection, which is exactly when
@@ -922,7 +983,7 @@ const base = {
             // (booking.sendPhoto): it said the selfie reaches me only in the visitor's own
             // message, which stopped being true. Everything before it is unchanged.
             // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
-            after: ["That is the lot, and there is no account to create. When you press send on the booking form, your name, your phone number and the choices you ticked are recorded, that is the session, whether it is in person or online, and the days and times that suit you. That way I can reply to you even if your phone's messaging app does not open. What you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you are recorded too, so I get your whole booking. If you choose a photo in the form, it is sent to me too, so I have it even if your own message does not arrive."]
+            after: ["That is the lot, and there is no account to create. When you press send on the booking form, your name, your phone number and the choices you ticked are recorded, that is the session, whether it is in person or online, and the days and times that suit you. That way your booking reaches me without you having to send a text message as well. What you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you are recorded too, so I get your whole booking. If you choose a photo in the form, it is sent to me too."]
           },
           {
             h: "Why I collect it",
@@ -964,7 +1025,7 @@ const base = {
               "My website uses a simple, cookie-free visit counter so I can see how many people visit and how many tap the booking buttons. It sets no cookies, does not follow you to other websites, and cannot identify you personally.",
               // Third sentence rewritten 2026-12-08 to list everything the form now records.
               // ⚠️ DRAFT 2026-12-08: needs Karine's own read and yes before this goes live.
-              "The booking form is the one part that does send me something. It used to work only by opening your own messaging app, and I have had to change it: on a computer, and on some overseas phones, that never opens, so people believed they had booked with me when I had received nothing at all. Now, when you press send, your whole booking is recorded for me straight away: your name, your phone number, the choices you ticked (that is the session, whether it is in person or online, and the days and times that suit you), what you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you. Your messaging app still opens with the full message for you to send.",
+              "The booking form is the one part that does send me something. It used to work only by opening your own messaging app, and I have had to change it: on a computer, and on some overseas phones, that never opens, so people believed they had booked with me when I had received nothing at all. Now, when you press send, your whole booking is recorded for me straight away: your name, your phone number, the choices you ticked (that is the session, whether it is in person or online, and the days and times that suit you), what you write in the two message boxes, how you would like to pay, and a copy of the message the form writes for you. Your messaging app no longer opens by itself. If your booking could not reach me, the form gives you a button that opens it with the full message for you to send.",
               // Whole paragraph rewritten 2026-12-08. It used to promise the two boxes were never
               // recorded. It now says how the booking reaches her, including the overseas
               // messaging company (Twilio, United States), which is a cross-border disclosure
@@ -1039,7 +1100,7 @@ const base = {
           {
             h: "Booking a session",
             p: [
-              "Everything is arranged by text. When you tap a Book button on my website it writes the message for you and opens your own messaging app. Nothing is sent until you press send, and nothing is booked at that moment.",
+              "Everything is arranged by text. The booking form on my website sends me your booking when you press send, and the Text buttons write a message for you and open your own messaging app. Nothing is sent until you press send, and nothing is booked at that moment.",
               "Your session is confirmed once I have written back and we have both agreed on a time."
             ]
           },

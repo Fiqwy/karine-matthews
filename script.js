@@ -1658,6 +1658,10 @@ function renderBooking() {
       btn.disabled = true;
       btn.textContent = (content.booking.sendingLabel || 'Sending…');
     }
+    // Set only when the page has said "Karine has your booking" (booking.autoOpenMessages false).
+    // The button then reads "Sent" and stays off until the visitor changes something in the form,
+    // so a second tap cannot send the same booking twice.
+    let keepSent = false;
     try {
       // ⚠️ ORDER MATTERS, AND IT IS NOT "AWAIT THE POST FIRST".
       //
@@ -1693,6 +1697,37 @@ function renderBooking() {
         lead.photo = file ? 'sending' : 'not_yet';
         lead.message_text = firstChars(body, 1600);
       }
+
+      // ⭐ NO AUTOMATIC HAND-OFF (2026-12-14, content.booking.autoOpenMessages === false).
+      //
+      // Since 8 Dec 2026 the server holds the whole booking and texts it to Karine, so opening
+      // the visitor's messages app as well made people think they had to send it twice. Nicholas
+      // agreed to stop, "as long as it always gets to her". So this branch WAITS for the answer
+      // (nothing else is competing for the tap any more) and only says "Karine has your booking"
+      // when the server says BOTH that it stored the booking and that its text to her phone was
+      // accepted (`owner_texted`). Anything else, a refusal, a timeout, no signal, an old server
+      // that does not send the flag, or a text that could not go, shows a "Text Karine now"
+      // button instead. That button is a real sms: link with the full booking in it, so a tap
+      // opens the messages app exactly as the old flow did. Either way there is a path to her.
+      //
+      // No automatic second try: a request that timed out here may still have reached the
+      // server, and sending it again could give her the same booking twice.
+      if (content.booking.autoOpenMessages === false) {
+        const shrunkNow = (photoIsSent() && file) ? shrinkPhoto(file) : null;
+        const reply = await postLeadFull(lead, 10000);
+        const told = reply.ok && reply.ownerTexted === true;
+        const sendingPhoto = !!(shrunkNow && reply.ok && reply.photoUpload);
+        const panelId = outcome.showDirect({
+          stored: reply.ok, told: told, name: name, body: body, file: file, uploading: sendingPhoto
+        });
+        if (sendingPhoto) {
+          uploadPhoto(shrunkNow, reply.photoUpload.token)
+            .then(ok => outcome.photoResult(panelId, ok));
+        }
+        keepSent = told;
+        return;
+      }
+
       const pending = postLeadFull(lead);
       const handOff = openMessagesApp(body);
       // ⭐ THE PHOTO TOO (2026-12-08, booking.sendPhoto). Shrinking starts only HERE, after the
@@ -1712,7 +1747,17 @@ function renderBooking() {
           .then(ok => outcome.photoResult(shown, ok));
       }
     } finally {
-      if (btn) {
+      if (btn && keepSent) {
+        btn.textContent = ((content.booking.outcome || {}).sentLabel || 'Sent');
+        const wake = () => {
+          form.removeEventListener('input', wake);
+          form.removeEventListener('change', wake);
+          btn.disabled = false;
+          btn.innerHTML = btnLabel;
+        };
+        form.addEventListener('input', wake);
+        form.addEventListener('change', wake);
+      } else if (btn) {
         btn.disabled = false;
         btn.innerHTML = btnLabel;
       }
@@ -1742,11 +1787,17 @@ async function postLead(lead) {
 // when the visitor chose a photo (booking.sendPhoto). postLead above keeps its true/false for
 // any other caller. `photoUpload` is null unless the answer carries a token of the exact shape
 // the platform makes, so nothing odd in a reply can ever become part of a request.
-async function postLeadFull(lead) {
+//
+// `ownerTexted` (2026-12-14) is true ONLY when the answer says `owner_texted: true`, which the
+// platform sends when its text to the owner's phone was accepted. A missing flag, any other
+// value, or an answer that cannot be read all count as false, so the page never claims she was
+// told when nobody knows. `timeoutMs` is 6 seconds unless the caller is waiting on the answer
+// and gives it longer (the no-hand-off branch of the submit handler gives it 10).
+async function postLeadFull(lead, timeoutMs) {
   const url = content.booking && content.booking.leadEndpoint;
-  if (!url) return { ok: false, photoUpload: null };
+  if (!url) return { ok: false, photoUpload: null, ownerTexted: false };
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 6000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs > 0 ? timeoutMs : 6000);
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -1757,20 +1808,22 @@ async function postLeadFull(lead) {
       body: JSON.stringify(lead),
       signal: ctrl.signal
     });
-    if (!res.ok) return { ok: false, photoUpload: null };
+    if (!res.ok) return { ok: false, photoUpload: null, ownerTexted: false };
     let photoUpload = null;
+    let ownerTexted = false;
     try {
       const data = await res.json();
       const up = data && data.photo_upload;
       if (up && typeof up.token === 'string' && /^[A-Za-z0-9_-]{32,64}$/.test(up.token)) {
         photoUpload = { token: up.token };
       }
+      ownerTexted = !!data && data.owner_texted === true;
     } catch (_) { /* an answer we cannot read still means the booking is stored */ }
-    return { ok: true, photoUpload: photoUpload };
+    return { ok: true, photoUpload: photoUpload, ownerTexted: ownerTexted };
   } catch (_) {
     // Timed out, offline, blocked, refused. Every one of them means the same thing
     // to the person standing there: it did not arrive. Never report these as sent.
-    return { ok: false, photoUpload: null };
+    return { ok: false, photoUpload: null, ownerTexted: false };
   } finally {
     clearTimeout(timer);
   }
@@ -2050,7 +2103,7 @@ function initOutcomePanel(photo) {
   const msgEl   = $('#bkHandoffMsg');
   const errEl   = $('#bkError');
 
-  const noop = { show: () => 0, photoResult: () => {}, fieldError: () => {}, fieldOk: () => {}, clearFieldError: () => {} };
+  const noop = { show: () => 0, showDirect: () => 0, photoResult: () => {}, fieldError: () => {}, fieldOk: () => {}, clearFieldError: () => {} };
   if (!panel || !heading || !bodyEl) return noop;
 
   // The photo's own line (2026-12-08), made here rather than in index.html so the page markup
@@ -2063,12 +2116,55 @@ function initOutcomePanel(photo) {
     photoLine.hidden = true;
     bodyEl.insertAdjacentElement('afterend', photoLine);
   }
+  // The "Text Karine" link (2026-12-14), used only when booking.autoOpenMessages is false. A real
+  // <a href="sms:..."> and not a script: a tap on a link opens the messages app on every phone,
+  // where a hand-off started by script after waiting on the network can be refused. Made here,
+  // like the photo line, so the page markup is unchanged. It is the big gold button when the
+  // text is the only thing that reaches her, and a quiet one when it is just an extra.
+  let textLink = $('#bkHandoffText');
+  if (!textLink) {
+    textLink = document.createElement('a');
+    textLink.id = 'bkHandoffText';
+    textLink.className = 'btn bk-handoff-text';
+    textLink.hidden = true;
+    photoLine.insertAdjacentElement('afterend', textLink);
+  }
   // Which send the panel is showing. An upload that finishes after the visitor has sent again
   // must not write its result over the newer booking's panel.
   let showing = 0;
+  // What the no-hand-off panel needs again later: when a photo upload fails after the panel has
+  // opened (photoResult), and when the visitor taps the text link (the click handler below).
+  let direct = null;
 
   const phone = (content.booking && content.booking.phone) || '';
   const fill = (t) => String(t || '').replace('{phone}', phone);
+  const smsLink = (text) => `${(content.booking && content.booking.smsHref) || ''}?&body=${encodeURIComponent(text || '')}`;
+
+  function setTextLink(label, message, primary) {
+    const can = !!(label && content.booking && content.booking.smsHref);
+    textLink.textContent = label || '';
+    if (can) textLink.setAttribute('href', smsLink(message)); else textLink.removeAttribute('href');
+    textLink.classList.toggle('btn-primary', !!primary);
+    textLink.classList.toggle('btn-ghost', !primary);
+    textLink.hidden = !can;
+  }
+
+  // After a tap on "Text Karine now": if the page loses the screen, the messages app took it,
+  // and the panel says what is left to do. If it does not (a computer), nothing changes: the
+  // call link and the message to copy are already showing. Same test openMessagesApp uses.
+  textLink.addEventListener('click', () => {
+    const mine = direct;
+    if (!mine || mine.told) return;
+    const o = (content.booking && content.booking.outcome) || {};
+    const left = () => {
+      if (!document.hidden) return;
+      done();
+      if (direct === mine) bodyEl.textContent = fill(o.directSmsOpened);
+    };
+    const done = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', left); };
+    const timer = setTimeout(done, 2500);
+    document.addEventListener('visibilitychange', left);
+  });
 
   function fieldError(field, message) {
     if (errEl) {
@@ -2136,6 +2232,8 @@ function initOutcomePanel(photo) {
     bodyEl.textContent  = text;
     photoLine.textContent = uploading ? fill(ph.uploading) : '';
     photoLine.hidden = !uploading;
+    direct = null;
+    setTextLink('', '', false);
 
     if (file && !uploading && photo.canShare()) photo.showShare(); else photo.hideShare();
 
@@ -2171,10 +2269,93 @@ function initOutcomePanel(photo) {
     const ph = (content.booking && content.booking.photo) || {};
     photoLine.textContent = fill(ok ? ph.uploaded : ph.uploadFailed);
     photoLine.hidden = false;
-    if (!ok && photo.canShare()) photo.showShare();
+    if (ok) return;
+    if (direct) {
+      // No hand-off happened, so there is no conversation for the share sheet to drop the photo
+      // into. When she already has the booking, the quiet link becomes "Text Karine your photo".
+      // When she does not, the gold "Text Karine now" button stays, and the line under the
+      // booking sentence has just told them the photo needs texting too.
+      if (direct.told) {
+        const o = (content.booking && content.booking.outcome) || {};
+        setTextLink(o.textPhotoButton, String(o.textPhotoMessage || '').replace('{name}', () => direct.name), false);
+      }
+      return;
+    }
+    if (photo.canShare()) photo.showShare();
   }
 
-  return { show, photoResult, fieldError, fieldOk, clearFieldError };
+  // ⭐ THE PANEL WHEN THE MESSAGES APP IS NOT OPENED FOR THEM (2026-12-14, autoOpenMessages false).
+  //
+  // Three cases, and only the first may say she has the booking:
+  //   told              the server stored it AND its text to her phone was accepted.
+  //   stored, not told  it is in her dashboard, but nothing has made her phone buzz.
+  //   not stored        nothing reached the server (no signal, a timeout, a refusal).
+  // In the last two the visitor's own text is what reaches her, so the full booking goes in the
+  // gold button and the call link and the copy box are shown for anyone on a computer. In the
+  // first the link is only an extra, with a short message, because sending the whole booking
+  // again is exactly the double-up this change removes.
+  function showDirect({ stored, told, name, body, file, uploading }) {
+    const o  = (content.booking && content.booking.outcome) || {};
+    const ph = (content.booking && content.booking.photo) || {};
+    // The name goes in through a function: as a plain replacement string, a "$&" typed into the
+    // name box would be read as a pattern by String.replace.
+    const named = (t) => String(t || '').replace('{name}', () => name || '');
+
+    let headingText, text;
+    if (told) {
+      headingText = o.directHeading;
+      text = fill(o.directBody);
+      if (!file) text = `${text} ${fill(o.directNoPhoto)}`;
+      else if (!uploading) text = `${text} ${fill(ph.uploadFailed)}`;
+      const photoStillNeeded = !file || !uploading;
+      setTextLink(photoStillNeeded ? o.textPhotoButton : o.textAlsoButton,
+                  named(photoStillNeeded ? o.textPhotoMessage : o.textAlsoMessage), false);
+    } else {
+      headingText = stored ? o.directStoredHeading : o.directNoneHeading;
+      text = fill(stored ? o.directStoredBody : o.directNoneBody);
+      if (file && !uploading) text = `${text} ${fill(o.directPhotoAttach)}`;
+      setTextLink(o.textNowButton, body, true);
+    }
+
+    heading.textContent = fill(headingText);
+    bodyEl.textContent  = text;
+    photoLine.textContent = uploading ? fill(ph.uploading) : '';
+    photoLine.hidden = !uploading;
+    photo.hideShare();
+
+    if (help) {
+      if (!told) {
+        if (callEl) {
+          callEl.textContent = fill(o.callLabel);
+          callEl.setAttribute('href', (content.booking && content.booking.phoneHref) || '');
+        }
+        if (copyBtn) copyBtn.textContent = o.copyButton || '';
+        if (msgEl) msgEl.value = body || '';
+      }
+      help.hidden = told;
+    }
+
+    direct = { told: told, name: name || '' };
+    panel.hidden = false;
+    requestAnimationFrame(() => panel.classList.add('is-open'));
+    // The panel is the only thing that says what happened now, so it has to be on screen.
+    // Focus without scrolling first (the same call show() makes), then bring it into view the
+    // way every in-page link on this site scrolls: through Lenis, which owns the scroll position.
+    try { panel.focus({ preventScroll: true }); } catch (_) {}
+    try {
+      const box = panel.getBoundingClientRect();
+      if (box.top < 0 || box.bottom > window.innerHeight) {
+        // 72px clears the fixed header and leaves the most room under it: the not-yet-sent
+        // panel is tall (sentence, gold button, call link, copy box) and the button must show.
+        if (lenis && lenis.scrollTo) lenis.scrollTo(panel, { offset: -72, duration: REDUCED ? 0 : 0.6 });
+        else panel.scrollIntoView({ block: 'start' });
+      }
+    } catch (_) {}
+    showing += 1;
+    return showing;
+  }
+
+  return { show, showDirect, photoResult, fieldError, fieldOk, clearFieldError };
 }
 
 // ============================================================

@@ -1151,6 +1151,19 @@ body.has-cursor .cursor-glow { opacity: 1; }
 /* The finish-it-by-hand block. Shown only when the messages app did not open, which
    on a desktop is every single time. Before 2026-09-16 that case was told its message
    was already on its way and given nothing to act on. */
+/* The "Text Karine" link (2026-12-14, booking.autoOpenMessages false). A .btn that sits in the
+   panel's flow: gold (.btn-primary) when their own text is what reaches her, quiet (.btn-ghost)
+   when it is only an extra. Full width so a long label wraps inside the card on a small phone
+   instead of pushing it sideways (.btn is nowrap everywhere else). */
+.bk-handoff .bk-handoff-text {
+  display: flex; justify-content: center; width: 100%;
+  white-space: normal; text-align: center; text-decoration: none;
+  margin: 0.2rem 0 0.9rem;
+}
+.bk-handoff .bk-handoff-text.btn-ghost { min-height: 44px; padding: 0.7rem 1.2rem; font-size: 0.95rem; }
+.bk-handoff .bk-handoff-text:last-child { margin-bottom: 0; }
+.bk-handoff .bk-handoff-text:focus-visible { outline: 2px solid var(--gold-ink); outline-offset: 3px; }
+
 .bk-handoff-help { display: grid; gap: 0.7rem; margin-top: 0.2rem; }
 /* ⚠️ [hidden] is only (0,1,0), so an author `display` beats it. Same reason
    `.bk-handoff .btn[hidden]` above exists — see the note at .bk-photo-btn. */
