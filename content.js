@@ -102,6 +102,10 @@ const base = {
       name: "Intuitive Psychic Mediumship Readings",
       tagline: "Reconnect with Clarity, Guidance & Spirit.",
       modality: "In person in Gilston, or online via FaceTime, WhatsApp or Zoom",
+      // Developer-only, never shown: the machine-readable twin of `modality`, read by
+      // renderSchema(). "in-person" and "online" are the only two values. Keep it in
+      // step with the sentence above.
+      formats: ["in-person", "online"],
       // Her own photo of the tarot spread on the reading table. Sits at the head
       // of the card so the sessions section is not a wall of text (2026-08-10).
       image: "assets/space/02-tarot-spread.jpg",
@@ -117,6 +121,7 @@ const base = {
       id: "reiki",
       name: "Intuitive Reiki Healings",
       modality: "In person in Gilston only",
+      formats: ["in-person"],            // never "online": Karine gives Reiki in person only
       image: "assets/space/04-reiki-table.jpg",
       imageAlt: "Karine's Reiki healing table set with a line of chakra stones",
       blurb: "My intuitive Reiki healing sessions are a gentle yet powerful way to restore balance to your mind, body, and spirit. Working with your energy and guided by intuition, I help clear energetic blockages, promote deep relaxation, and support your body's natural healing process.\n\nYou'll walk away feeling lighter, calmer, more balanced, energetically refreshed, and deeply reconnected to yourself.",

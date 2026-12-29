@@ -11,6 +11,14 @@
   var ENDPOINT = 'https://donny.appliedintelligence.biz/api/beacon';
   var SLUG = 'karine-matthews';
 
+  // Never report from a local preview. Without this every reload while working on
+  // the site (localhost, a LAN address, a file:// open) landed in her live visitor
+  // stats as a pageview. Added 2026-12-29.
+  var HOST = location.hostname;
+  if (location.protocol === 'file:' || HOST === 'localhost' || HOST === '[::1]' ||
+      /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(HOST) || /\.(local|localhost|test)$/.test(HOST) ||
+      /\.(trycloudflare\.com|ngrok(-free)?\.(app|dev|io)|loca\.lt)$/.test(HOST)) return;   // preview tunnels too
+
   // The booking builder's submit carries explicit booking intent (it composes the
   // pre-filled SMS), so it counts as 'book' rather than a generic 'sms' tap.
   var BOOK_SELECTOR = '#book button[type="submit"]';

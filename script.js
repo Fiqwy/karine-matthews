@@ -1021,6 +1021,9 @@ function renderSchema() {
     worksFor: { "@type": "ProfessionalService", name: b.name },
     sameAs
   };
+  // Where a service is offered comes from its own `formats` in content.js, so Reiki is
+  // never described to search engines as online. The place names stay hers to edit.
+  const offered = (s, format) => !s.formats || s.formats.includes(format);
   const services = content.services.map(s => ({
     "@context": "https://schema.org",
     "@type": "Service",
@@ -1029,8 +1032,8 @@ function renderSchema() {
     description: s.blurb,
     provider: { "@type": "ProfessionalService", name: b.name },
     areaServed: [
-      { "@type": "Place", name: b.servesInPerson },
-      { "@type": "Place", name: b.servesOnline }
+      ...(offered(s, 'in-person') ? [{ "@type": "Place", name: b.servesInPerson }] : []),
+      ...(offered(s, 'online') ? [{ "@type": "Place", name: b.servesOnline }] : [])
     ],
     ...(s.options && s.options.length ? {
       offers: s.options.map(o => ({ "@type": "Offer", name: o.label, price: o.price, priceCurrency: "AUD" }))
@@ -1595,6 +1598,19 @@ function renderBooking() {
   wrap.addEventListener('change', applySelection);
   $('#bkFormat').addEventListener('change', applySelection);
   applySelection();
+
+  // Pre-select a session from the address, so another page can link straight to it:
+  // /?book=reiki#book (the #book part brings the form into view). Accepts a service id
+  // (its first option, same as data-book below) or `<service id>-<minutes>`, for example
+  // readings-60. The length is used rather than the price, so a price change never breaks
+  // a link. Anything else is ignored. This only ticks the box: it never submits or sends.
+  const wanted = new URLSearchParams(location.search).get('book');
+  const linked = wanted && sessions.find(s =>
+    wanted === s.serviceId || (s.duration && wanted === `${s.serviceId}-${parseInt(s.duration, 10)}`));
+  if (linked) {
+    const box = $$('input[name="session"]', wrap).find(r => r.value === linked.id);
+    if (box) { box.checked = true; applySelection(); }
+  }
 
   // Pre-select a session when a service card's "Book" button is tapped.
   document.addEventListener('click', e => {
