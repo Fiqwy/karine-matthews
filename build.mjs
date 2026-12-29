@@ -18,7 +18,8 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { content } from './content.js';
+import { auMobile, content } from './content.js';
+import { overrides } from './content.client.js';
 import { esc, safeLinks } from './render/html.js';
 import { jsonLd } from './render/schema.js';
 import { lastChanged } from './tools/build/dates.mjs';
@@ -32,6 +33,12 @@ const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 const rootFiles = readdirSync(ROOT);
 
 const warn = (m) => console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'WARNING '}${m}`);
+
+// Her phone number, typed in her dashboard. See onePhone() in content.js.
+if (overrides.brand && 'phone' in overrides.brand && !auMobile(overrides.brand.phone)) {
+  warn(`Her phone number in the dashboard is ${String(overrides.brand.phone || '').trim() ? `"${String(overrides.brand.phone).slice(0, 30)}", which is not an Australian mobile` : 'empty'}. The site keeps using ${content.brand.phone}.`);
+}
+content.services.length || warn('There are no services, so every booking button opens the form with nothing chosen.');
 
 function write(file, body) {
   mkdirSync(dirname(join(DIST, file)), { recursive: true });

@@ -26,14 +26,18 @@ export const esc = (s) => String(s === undefined || s === null ? '' : s)
 // Returns null when the address may not be used.
 export function safeHref(href) {
   const h = String(href === undefined || href === null ? '' : href);
+  // No real address has "&" before its first ":", "/", "?" or "#". One that does is hiding its
+  // scheme behind a character code, such as "&#x6a;avascript:" or "javascript&colon;".
+  if (/^[^:/?#]*&/.test(h)) return null;
   const scheme = h.replace(/[\u0000-\u0020\u007f-\u009f]+/g, '').match(/^([^/?#]*?):/);
   return !scheme || /^(https?|mailto|tel|sms)$/i.test(scheme[1]) ? h : null;
 }
 // The same rule over finished markup: a link that may not be used loses its address and keeps
 // its words. Every page goes through it, in the browser (dom.js) and in build.mjs.
+// It looks at the address as it was before esc(), so a template that forgets esc() is caught too.
 export function safeLinks(html, onDrop) {
   return html.replace(/<a\b([^>]*?)\shref="([^"]*)"/g, (all, before, href) => {
-    if (safeHref(href) !== null) return all;
+    if (safeHref(href.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')) !== null) return all;
     if (onDrop) onDrop(href);
     return `<a${before}`;
   });
@@ -58,9 +62,13 @@ export function priceAUD(content, n) {
   return currencyAU(n) + (sfx ? ' ' + sfx : '');
 }
 
+// Words for the end of a link. Half an emoji, left where a box cut a name short, would stop the
+// browser making the link at all, so it is dropped.
+export const textBody = (s) => encodeURIComponent(String(s || '').replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, m => m.length === 2 ? m : ''));
+
 // A pre-filled SMS link. `?&body=` is the form that works on both iPhone and Android.
 export function smsLink(content, body) {
-  return `${content.booking.smsHref}?&body=${encodeURIComponent(body)}`;
+  return `${content.booking.smsHref}?&body=${textBody(body)}`;
 }
 export function bookingSms(content, intro) {
   return smsLink(content, `Hi Karine! ${intro} My name: `);
@@ -89,7 +97,10 @@ export function photoAttrs(src, sizes, prerender) {
   const copy = (w) => `${src.replace(/^assets\//, 'assets/sized/').replace(/\.\w+$/, '')}-${w}.webp ${w}w`;
   return { width, height, ...(prerender && sizes && widths.length ? { srcset: widths.map(copy).join(', '), sizes } : {}) };
 }
+// She can clear a photo in her dashboard. Then there is no picture, never a broken one.
+export const hasPhoto = (src) => !!String(src === undefined || src === null ? '' : src).trim();
 export function photo(src, alt, { sizes, prerender, extra = '' } = {}) {
+  if (!hasPhoto(src)) return '';
   const own = photoAttrs(src, sizes, prerender);
   // A 480 pixel copy cannot hold exactly the original's proportions, so they are stated: the
   // photo takes the same space, to the pixel, whichever copy the browser picks.

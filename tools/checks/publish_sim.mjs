@@ -40,18 +40,25 @@ const everyText = (v, f) => Array.isArray(v) ? v.map(x => everyText(x, f)) : v &
 const faq = (o, q) => list(o, 'faq').find(x => x.q === q);
 const quotes = (o) => list(o, 'testimonials', 'quotes');
 const ODD = 'A|B *C* D) E] `F` **G** [H](I) {{J}}';
-const UNSAFE = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', '\tjava\nscript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:msgbox(1)'];
+const OURS = ['0404 098 706', '+61404098706'];
+const HALF = JSON.parse('"\\ud83d"');          // half an emoji
+const everyPhoto = (o, to) => {
+  o.about.photo = to; list(o, 'services').forEach(x => { x.image = to; }); list(o, 'gallery', 'items').forEach(x => { x.src = to; }); list(o, 'shop', 'products').forEach(x => { x.image = to; });
+  list(o, 'gatherings', 'items').forEach(x => { if (x.image) x.image = to; (x.images || []).forEach(im => { im.src = to; }); });
+};
+const without = (o, id) => { o.services = copy(content.services).filter(s => s.id !== id); };
+const UNSAFE = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', '\tjava\nscript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:msgbox(1)', '&#x6a;avascript:alert(1)', 'javascript&colon;alert(1)', 'java&#115;cript:alert(1)'];
 const PRICES = { 90: 97, 150: 157, 110: 117 };
 
 const cases = [
   ['nothing changed', () => {}],
   ['a question reworded', (o) => { faq(o, 'What happens in a reading?').q = 'What is a reading like?'; }, { warns: /What happens in a reading\?\}\} was not found/, on: 'psychic-readings-gold-coast', gone: 'or simply stay open to what Spirit wants you to hear' }],
   ['a question removed', (o) => { o.faq = list(o, 'faq').filter(x => x.q !== 'What if I need to cancel or change my time?'); }, { warns: /What if I need to cancel/, on: 'reiki-gold-coast', gone: 'What if I need to cancel' }],
-  ['every question removed', (o) => { o.faq = []; }],
+  ['every question removed', (o) => { o.faq = []; }, { warns: /faq: What happens in a reading\?\}\} was not found/, on: 'reiki-gold-coast', gone: 'What if I need to cancel' }],
   ['a review removed', (o) => { o.testimonials.quotes = quotes(o).filter(x => x.author !== 'Shontelle A.'); }, { warns: /Shontelle A\./, on: 'reiki-gold-coast', gone: 'Shontelle' }],
   ['a review reworded under a quote', (o) => { const q = quotes(o).find(x => x.author === 'Kel S.'); q.quote = q.quote.replace('warm, compassionate nature', 'kind way about her'); }, { warns: /quote: Kel S\./, on: 'online-psychic-readings', gone: 'warm, compassionate nature' }],
   ['a review reworded under the portrait', (o) => { const q = quotes(o).find(x => x.author === 'Catherine H.'); q.quote = 'Lovely.'; }, { warns: /karine: Catherine H\./, on: 'psychic-readings-gold-coast', gone: 'warm and nurturing' }],
-  ['every review removed', (o) => { quotes(o); o.testimonials.quotes = []; }],
+  ['every review removed', (o) => { quotes(o); o.testimonials.quotes = []; }, { warns: /review: Shontelle A\./, on: 'psychic-readings-gold-coast', gone: 'id="reviews"', goneToo: 'Read more reviews' }],
   ['the same review twice', (o) => { const q = quotes(o); q.push(copy(q[0]), copy(q[5])); }],
   ['all three prices changed', (o) => {
     list(o, 'services').forEach(s => s.options.forEach(x => { x.price = PRICES[x.price]; }));
@@ -68,7 +75,9 @@ const cases = [
   ['every voucher option removed', (o) => { o.vouchers = { ...(o.vouchers || {}), options: [] }; }],
   ['two lengths at one price', (o) => { const s = list(o, 'services')[0]; s.options[1].price = 90; s.options.push({ id: '90', label: '90 minutes', price: 90 }); }, { unique: true }],
   ['where a session happens reworded', (o) => { list(o, 'services').forEach(s => { s.modality = `Come and see me. ${s.id}`; }); }],
-  ['her phone number changed', (o) => { o.brand = { ...(o.brand || {}), phone: '0411 222 333', phoneHref: 'tel:+61411222333' }; o.booking = { ...(o.booking || {}), phone: '0411 222 333', phoneHref: 'tel:+61411222333', smsHref: 'sms:+61411222333' }; }, { everywhere: '0411 222 333', nowhere: '0404 098 706' }],
+  // Her dashboard has one phone field, brand.phone. Everything else must follow it, or keep ours.
+  ...['0411 222 333', '+61 411 222 333', '0411222333'].map(phone => [`her phone number typed as ${phone}`, (o) => { o.brand = { ...(o.brand || {}), phone }; }, { phone: ['0411 222 333', '+61411222333'] }]),
+  ...['', null, 'call me', '0411 222 33', '07 5555 1234'].map(phone => [`her phone number set to ${JSON.stringify(phone)}`, (o) => { o.brand = { ...(o.brand || {}), phone }; }, { phone: OURS, warns: /Her phone number in the dashboard is/ }]),
   ['her suburb line changed', (o) => { o.brand = { ...(o.brand || {}), region: 'Nerang, about 10 minutes away', servesInPerson: 'Gilston and online', servesOnline: '' }; }],
   ['her bio cut to one line', (o) => { o.about.bio = 'Hello.'; }],
   ['a field emptied', (o) => { o.about.bio = ''; o.about.name = ''; list(o, 'faq')[0].a = ''; }],
@@ -102,6 +111,14 @@ const cases = [
   ['a photo starting with a dot', (o) => { o.about.photo = 'assets/uploads/.dotfile.jpg'; }, { warns: /\.dotfile\.jpg cannot be shown/ }],
   ['a photo straight from an iPhone (.heic)', (o) => { o.about.photo = 'assets/uploads/from-an-iphone.heic'; }, { warns: /from-an-iphone\.heic cannot be shown/ }],
   ['a photo that never arrived', (o) => { o.about.photo = 'assets/uploads/gone.jpg'; }, { warns: /gone\.jpg/ }],
+  ...['', '  ', null].map(photo => [`her portrait set to ${JSON.stringify(photo)}`, (o) => { o.about.photo = photo; }, { warns: /about\.photo\}\} was not found/, on: 'about', gone: 'page-hero has-photo' }]),
+  ...['', null].map(photo => [`every photo set to ${JSON.stringify(photo)}`, (o) => everyPhoto(o, photo), { warns: /about\.photo/, on: 'psychic-readings-gold-coast', gone: 'about-portrait' }]),
+  ['readings no longer offered', (o) => without(o, 'readings'), { warns: /services\[readings\]/, on: 'psychic-readings-gold-coast', gone: 'service-readings', goneToo: '$90' }],
+  ['Reiki no longer offered', (o) => without(o, 'reiki'), { warns: /services\[reiki\]/, on: 'reiki-gold-coast', gone: 'service-reiki', goneToo: '$110' }],
+  ['no services at all', (o) => { o.services = []; }, { warns: /There are no services/, on: 'online-psychic-readings', gone: 'service-readings' }],
+  ['half an emoji in a product name', (o) => { list(o, 'shop', 'products')[0].name = `Amethyst ${HALF}`; }, { on: 'about', has: 'Karine' }],
+  ['half an emoji in an answer', (o) => { faq(o, 'Where are you based?').a = `In Gilston ${HALF}`; faq(o, 'What happens in a reading?').a = `${HALF} I read for you.`; }, { on: 'psychic-readings-gold-coast', has: 'I read for you.' }],
+  ['half an emoji in every text', (o) => everyText(o, (t) => `${t}${HALF}`)],
   ['nothing overridden at all', () => ({})]
 ];
 
@@ -128,6 +145,16 @@ for (const [name, change, want = {}] of cases) {
     const at = `${name}: ${f}`;
     ok(/<title>[^<]*\S[^<]*<\/title>/.test(h) && /<meta name="description" content="[^"]*\S[^"]*">/.test(h), `${at} has no title or description`);
     ok((h.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/) || [])[1]?.replace(/<[^>]+>/g, '').trim(), `${at} has an empty h1`);
+    ok(!/<img\b[^>]*\ssrc="\s*"(?![^>]*\shidden)/.test(h.replace(/<img\b[^>]*bkPhotoThumb[^>]*>/, '')), `${at}: a picture with no file`);
+    ok(!h.includes('\ufffd'), `${at}: half an emoji got through`);
+    const [shown, dial] = want.phone || OURS;
+    const links = [...h.matchAll(/href="((?:tel|sms):[^"]*)"/g)].map(m => m[1]);
+    const numbers = [...text(h).matchAll(/(?:\+61 ?|\b0)4\d\d ?\d{3} ?\d{3}\b/g)].map(m => m[0]);
+    ok(links.length > 1 && links.every(l => l === `tel:${dial}` || l.startsWith(`sms:${dial}?`)), `${at}: a call or text link is not ${dial}: ${links.find(l => !l.includes(dial))}`);
+    ok(numbers.length > 0 && numbers.every(x => x === shown), `${at}: shows ${numbers.find(x => x !== shown) || 'no number'}, not ${shown}`);
+    if (f !== '404.html') ok(h.includes(`"telephone": "${dial}"`), `${at}: the structured data has another phone number`);
+    if (want.phone && dial !== OURS[1]) ok(!/0404 ?098 ?706|61404098706/.test(h), `${at}: the old number is still there`);
+    ok(!/Text or call me on\s*\./.test(text(h)), `${at}: an empty phone number`);
     ok(!/<script>alert|<img src=x|onerror=alert\(2\)>/.test(h.replace(/<script type="application\/ld\+json"[\s\S]*?<\/script>/g, '')), `${at}: her text became markup`);
     const blocks = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];
     let good = blocks.length === (f === '404.html' ? 0 : 1);
@@ -136,7 +163,7 @@ for (const [name, change, want = {}] of cases) {
     ok(blocks.every(b => !b[1].includes('<')), `${at}: a "<" could close the structured data`);
     const source = existsSync(join(T, '_pages')) && !/\{\{(faq|content|review|quote|karine|drive\S*|block|button|style): /.test(plain(h).replace(/\{\{faq: x\}\}/g, ''));
     ok(source, `${at}: a raw token is showing`);
-    for (const m of h.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)) ok(!/^[\u0000-\u0020]*(j\s*a\s*v\s*a\s*s|data|vbs)/i.test(m[1]), `${at}: links to ${m[1].slice(0, 40)}`);
+    for (const m of h.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)) ok(!/^[\u0000-\u0020]*(j\s*a\s*v\s*a\s*s|data|vbs|[^:/?#]*&)/i.test(m[1]), `${at}: links to ${m[1].slice(0, 40)}`);
     // A table is still a table: every row as wide as the first, whatever is in the cells.
     for (const [t] of h.matchAll(/<table\b[\s\S]*?<\/table>/g)) {
       const widths = [...t.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(r => (r[1].match(/<t[hd]\b/g) || []).length);
@@ -163,6 +190,11 @@ for (const [name, change, want = {}] of cases) {
   }
   if (!before) before = html;
 }
+// A template that forgot to escape an address must not get a hidden one through either.
+const { safeLinks } = await import(pathToFileURL(join(ROOT, 'render/html.js')).href);
+UNSAFE.forEach(bad => ok(!safeLinks(`<a class="x" href="${bad}">x</a>`).includes('href'), `an unescaped link to ${JSON.stringify(bad)} got through`));
+['./?book=reiki&format=online#book', './?book=reiki&amp;format=online#book', 'https://example.com/?a=1&b=2', '#a&b', 'tel:+61404098706', 'terms.html#vouchers'].forEach(good => ok(safeLinks(`<a href="${good}">x</a>`).includes('href'), `an ordinary link was refused: ${good}`));
+
 rmSync(T, { recursive: true, force: true });
 console.log(`publish_sim: ${cases.length} kinds of edit, ${passed} passed, ${failed.length} failed`);
 process.exit(failed.length ? 1 : 0);

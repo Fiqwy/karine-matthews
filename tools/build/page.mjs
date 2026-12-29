@@ -23,7 +23,7 @@
 // ============================================================
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { ABOUT_HREF, GLYPHS, esc, em, eyebrow as eyebrowHtml, paras, bookingSms, priceAUD, photo as picture } from '../../render/html.js';
+import { ABOUT_HREF, GLYPHS, esc, em, eyebrow as eyebrowHtml, paras, bookingSms, priceAUD, hasPhoto, photo as picture } from '../../render/html.js';
 import { IMAGES } from '../../render/images.js';
 import { driveTime } from '../../render/drives.js';
 import { bookingSessions, faqItem, partyButton, priced, reikiChips, voiceCard } from '../../render/home.js';
@@ -137,9 +137,13 @@ export function renderPage(content, page, parts) {
     const about = String(a.bio || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean);
     const words = about[1] || about[0];                      // the first paragraph is only her hello
     const said = attempt('that quote', () => quote(resolve(content, token).value));
+    const portrait = attempt('the photo beside it', () => {
+      if (!hasPhoto(a.photo)) throw new Missing('{{content: about.photo}}');
+      return `<div class="about-portrait">${picture(a.photo, `${a.name}, ${a.role}`, { sizes: '(max-width: 1024px) 108vw, 520px', prerender: true, extra: `loading="lazy" decoding="async" ${GONE}` })}</div>`;
+    });
     return `
-    <section class="about" id="karine"><div class="container"><div class="about-grid">
-      <div class="about-portrait">${picture(a.photo, `${a.name}, ${a.role}`, { sizes: '(max-width: 1024px) 108vw, 520px', prerender: true, extra: `loading="lazy" decoding="async" ${GONE}` })}</div>
+    <section class="about" id="karine"><div class="container"><div${portrait ? ' class="about-grid"' : ''}>
+      ${portrait}
       <div class="about-text">
         <p class="eyebrow">${eyebrowHtml('About Karine')}</p>
         <h2>The heart behind every <em>session.</em></h2>
@@ -320,11 +324,13 @@ export function renderPage(content, page, parts) {
   });
   const said = meta.quote ? attempt('the quote at the top', () => quote(resolve(content, meta.quote.replace(/^\{\{|\}\}$/g, '')).value,
     html.includes('id="reviews"') ? '<a href="#reviews">Read more reviews</a>' : '')) : '';
+  // Her own photo can be cleared in her dashboard. The page then opens with its words alone.
+  const top = heroImage ? attempt('the photo at the top', () => photo(...heroImage, { eager: true })) : '';
   const sample = !heroImage && meta.sample ? parts[meta.sample] || '' : '';
   const line = (key) => meta[key] ? attempt(`the ${key}`, () => fillText(content, meta[key])) : '';
   const eyebrow = line('eyebrow'), lead = line('lead'), where = meta.where ? attempt('the line under the prices', () => inline(meta.where)) : '';
   const opening = `
-    <section class="page-hero${heroImage ? ' has-photo' : sample ? ' has-sample' : ''}"><div class="container page-hero-grid">
+    <section class="page-hero${top ? ' has-photo' : sample ? ' has-sample' : ''}"><div class="container page-hero-grid">
       <div class="page-hero-words">
         <nav class="crumbs" aria-label="Breadcrumb"><ol>${page.trail.map((t, i) => i === page.trail.length - 1 ? `<li aria-current="page">${esc(t.name)}</li>` : `<li><a href="./${esc(t.path)}">${esc(t.name)}</a></li>`).join('')}</ol></nav>
         ${eyebrow ? `<p class="eyebrow"><span class="dot"></span> ${esc(eyebrow)}</p>` : ''}
@@ -335,7 +341,7 @@ export function renderPage(content, page, parts) {
         <div class="hero-ctas">${button()}</div>
         ${said}
       </div>
-      ${heroImage ? photo(...heroImage, { eager: true }).replace('page-photo--tall', meta.portrait === 'yes' ? 'page-photo--portrait' : 'page-photo--tall') : sample}
+      ${top ? top.replace('page-photo--tall', meta.portrait === 'yes' ? 'page-photo--portrait' : 'page-photo--tall') : sample}
     </div></section>`;
 
   return { main: opening + html, faq };

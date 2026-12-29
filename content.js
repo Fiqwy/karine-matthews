@@ -1301,4 +1301,32 @@ const base = {
   }
 };
 
-export const content = Object.freeze(deepMerge(base, overrides));
+// Half an emoji, left behind when a box cuts her text short, cannot go in a link or be saved to
+// a file. It is taken out of whatever she typed, before anything reads it.
+export function wholeText(v) {
+  if (typeof v === 'string') return v.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, m => m.length === 2 ? m : '');
+  if (Array.isArray(v)) return v.map(wholeText);
+  return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, wholeText(x)])) : v;
+}
+
+// An Australian mobile, however it is spaced: 0404 098 706, 0404098706 or +61 404 098 706.
+// Mobiles only, because most of the links it feeds are texts. Anything else gives null.
+export function auMobile(typed) {
+  const m = String(typed === undefined || typed === null ? '' : typed).replace(/[\s().-]+/g, '').match(/^(?:0|(?:\+|00)?610?)(4\d\d)(\d{3})(\d{3})$/);
+  return m && { shown: `0${m[1]} ${m[2]} ${m[3]}`, dial: `+61${m[1]}${m[2]}${m[3]}` };
+}
+
+// ⚠️ ONE NUMBER. brand.phone is the only phone field in her dashboard, so every number and every
+// call and text link on the site is made from it, here, once. The other phone fields above are only
+// what it starts as. If hers is blank or is not a mobile, the number in this file is used
+// everywhere instead, and the build says so.
+function onePhone(c) {
+  const n = auMobile(c.brand.phone) || auMobile(base.brand.phone);
+  return {
+    ...c,
+    brand: { ...c.brand, phone: n.shown, phoneHref: `tel:${n.dial}` },
+    booking: { ...c.booking, phone: n.shown, phoneHref: `tel:${n.dial}`, smsHref: `sms:${n.dial}` }
+  };
+}
+
+export const content = Object.freeze(onePhone(deepMerge(base, wholeText(overrides))));

@@ -22,7 +22,7 @@ section is named before assuming something broke.
 
 Needs: python3 with playwright, and its chromium or webkit.
 """
-import argparse, hashlib, json, os, re, sys, urllib.request
+import argparse, datetime, hashlib, json, os, re, sys, urllib.request
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
@@ -72,7 +72,11 @@ FORM = """()=>{const s=document.querySelector('#bookingForm input[name=session]:
 
 
 def text_hash(text):
-    """Dates (the voucher example) and the footer year follow the calendar, so they are masked."""
+    """The voucher example's dates and the footer year follow the calendar. The example shows today
+    and today in three years, so both are put back to the day the baseline was taken."""
+    now = datetime.date.today()
+    for years in (0, 3):
+        text = text.replace(f'{now.day} {now:%B} {now.year + years}', f'29 December {2026 + years}')
     text = re.sub(r'\b\d{1,2} [A-Z][a-z]+ 20\d\d\b', '<date>', text)
     text = re.sub(r'© 20\d\d', '© <year>', text)
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]

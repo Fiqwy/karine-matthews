@@ -21,7 +21,7 @@
 import {
   esc, em, paras, eyebrow, currencyAU, priceAUD, smsLink, bookingSms, splitWords,
   FOOTER_BLURB, footerDirect, footerSocials, footerCopy, footerLegal, legalKeys,
-  SITE_PAGES, pageLinks, moreLinks, photo, photoAttrs,
+  SITE_PAGES, pageLinks, moreLinks, hasPhoto, photo, photoAttrs,
   GLYPHS, SOCIAL_ICONS, CHANNEL_ICONS
 } from './html.js';
 import { WHERE_I_AM, driveLine } from './drives.js';
@@ -212,7 +212,7 @@ export function panelHtml(o, c) {
   // atmosphere grid: natural height, nothing cropped, honest empty state if a
   // file 404s (the figure removes itself, and an empty row collapses).
   const gallery = (Array.isArray(c.images) && c.images.length)
-    ? `<div class="inclusion-gallery">${c.images.map(im => `
+    ? `<div class="inclusion-gallery">${c.images.filter(im => hasPhoto(im.src)).map(im => `
         <figure class="inclusion-shot">
           ${photo(im.src, im.alt, { sizes: SIZES.shot, prerender: o.prerender, extra: 'loading="lazy" decoding="async" onerror="this.parentElement.remove()"' })}
         </figure>`).join('')}</div>`
@@ -310,7 +310,7 @@ function gallery(c, o) {
     // layout and every tile takes the photo's own height, so nothing is cropped.
     // The old fixed 240px row + object-fit:cover was slicing her portrait shots
     // roughly in half on a laptop (see the 2026-08-10 fix).
-    { id: 'atmosphereGrid', html: g.items.map(it => {
+    { id: 'atmosphereGrid', html: g.items.filter(it => hasPhoto(it.src)).map(it => {
       const cat = (g.categories || []).find(x => x.id === it.category);
       return `
       <figure class="atmosphere-tile" data-reveal>
@@ -534,7 +534,7 @@ function voicesCta(c) {
 function about(c, o) {
   const a = c.about;
   return [
-    { id: 'aboutPhoto', attrs: { src: a.photo, alt: `${a.name}, ${a.role}`, ...photoAttrs(a.photo, SIZES.portrait, o.prerender) } },
+    { id: 'aboutPhoto', attrs: !hasPhoto(a.photo) ? { hidden: '' } : { src: a.photo, alt: `${a.name}, ${a.role}`, ...photoAttrs(a.photo, SIZES.portrait, o.prerender) } },
     ...(a.eyebrow ? [{ id: 'aboutEyebrow', html: esc(a.eyebrow) }] : []),
     { id: 'aboutBio', html: paras(a.bio, 'about-bio-p') },
     { id: 'aboutSig', html: esc(a.signature) },

@@ -11,7 +11,7 @@ The voucher amount, the online booking link, the phone menu's button, the headin
 sections that make a page look like hers. Local addresses only, everything else blocked,
 nothing sent.
 """
-import argparse, glob, os, re, sys
+import argparse, glob, json, os, re, sys
 from urllib.parse import unquote, urlparse
 from playwright.sync_api import sync_playwright
 sys.dont_write_bytecode = True
@@ -42,6 +42,13 @@ MUST = {   # what makes each page hers: the portrait, the dark chapter, the wide
     'psychic-reading-cost': ('.page-dusk', '.page-hero .svc-options'),
     'psychic-medium-clairvoyant-tarot': ('.page-dusk', '.page-table'),
 }
+
+# Her dashboard's one phone field, as typed, and the number that must then be everywhere.
+OURS = ('0404 098 706', '+61404098706'); NEW = ('0411 222 333', '+61411222333')
+PHONES = (('0411 222 333', NEW), ('+61 411 222 333', NEW), ('0411222333', NEW), ('', OURS), ('call me', OURS))
+PHONE = """()=>{const b=document.body.cloneNode(true); b.querySelectorAll('script,style,noscript').forEach(e=>e.remove()); const t=b.textContent, ld=document.querySelector('#ldSchema');
+  return {links:[...document.querySelectorAll('a[href^="tel:"],a[href^="sms:"]')].map(a=>a.getAttribute('href').split('?')[0]), shown:t.match(/(?:\\+61 ?|\\b0)4\\d\\d ?\\d{3} ?\\d{3}\\b/g)||[],
+    empty:/call me on\\s*\\./.test(t), schema:ld&&ld.textContent.trim()?JSON.parse(ld.textContent)['@graph'][0].telephone:''}}"""
 
 
 def main():
@@ -80,6 +87,26 @@ def main():
                     f = page.evaluate(FORM); name = f'{base} {size[0]} ?{query}'
                     c.ok(f['session'] == session and f['format'] == fmt and f['platforms'] == (fmt == 'Online') and f['onlineOff'] == session.startswith('reiki'), f'{name}: {f}')
                     c.ok(not posts and not f['panel'] and abs(f['top']) <= 60 and not errors, f'{name}: sent, opened or out of view: {posts} {f} {errors}'); ctx.close()
+
+        # The files as they are, drawn by script: this is what her dashboard's preview shows her.
+        hers = open(os.path.join(ROOT, 'content.client.js'), encoding='utf-8').read(); field = re.compile(r'"phone": "[^"]*"')
+        c.ok(len(field.findall(hers)) == 1, 'her content no longer has exactly one phone field')
+        for typed, (shown, dial) in PHONES:
+            now = field.sub(lambda _: '"phone": ' + json.dumps(typed), hers)
+            for path in ('/', '/privacy.html', '/terms.html', '/disclaimer.html'):
+                ctx, page, outside, errors, posts = open_page(browser, source, SIZES[0], 'reduce')
+                page.route('**/content.client.js*', lambda r: r.fulfill(body=now, content_type='text/javascript'))
+                page.goto(source + path, wait_until='load'); page.wait_for_timeout(600); g = page.evaluate(PHONE); name = f'{path} by script, phone typed as "{typed}"'
+                c.ok(len(g['links']) > 1 and set(g['links']) == {'tel:' + dial, 'sms:' + dial}, f"{name}: links go to {set(g['links'])}")
+                c.ok(g['shown'] and set(g['shown']) == {shown} and not g['empty'], f"{name}: shows {set(g['shown'])}")
+                c.ok(g['schema'] == (dial if path == '/' else ''), f"{name}: the structured data has {g['schema']}")
+                c.ok(not errors and not posts, f'{name}: {errors} {posts}'); ctx.close()
+
+        # Her portrait cleared: no broken picture and no empty frame, and the words take the space.
+        ctx, page, outside, errors, posts = open_page(browser, source, SIZES[1], 'reduce')
+        page.route('**/content.client.js*', lambda r: r.fulfill(body=hers.replace('"about": {', '"about": {"photo": "",', 1), content_type='text/javascript'))
+        page.goto(source + '/', wait_until='load'); page.wait_for_timeout(600)
+        c.ok(page.evaluate("!document.querySelector('.about-portrait').offsetParent&&document.querySelector('.about-text').getBoundingClientRect().width>innerWidth*0.6") and not errors, f'no portrait: an empty frame is left {errors}'); ctx.close()
 
         for path in ['/'] + sorted(pages):
             for w in (360, 390):

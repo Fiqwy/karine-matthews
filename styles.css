@@ -772,6 +772,9 @@ section { padding-block: var(--gap-section); position: relative; }
 @keyframes breathe { 0%,100% { opacity: 0.5; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.05); } }
 .about-portrait::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(190deg, transparent 62%, rgba(253, 248, 239, 0.42) 100%); pointer-events: none; }
 .about-portrait.is-empty { display: grid; place-items: center; }
+/* No photo of her at all: the words take the whole width. */
+.about-portrait:has(> img[hidden]) { display: none; }
+.about-grid:has(> .about-portrait > img[hidden]) { grid-template-columns: 1fr; }
 .portrait-note { position: relative; z-index: 2; color: var(--text-faint); font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: 0.9rem; letter-spacing: 0.04em; text-align: center; padding: 1rem; }
 .about-text .eyebrow { margin-bottom: 1rem; }
 .about-text h2 { margin-bottom: 0.9rem; }
@@ -2119,6 +2122,7 @@ body::after {
 
 .page .about-portrait { max-width: 30rem; width: 100%; }
 .page .about-text .page-quote { margin-top: 1.5rem; }
+.page .about-text:only-child { max-width: 44rem; margin-inline: auto; }
 .page .about-text p { margin-bottom: 0; }
 .page .about-text .eyebrow { margin-bottom: 1rem; }
 .page .about-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 1rem; color: var(--gold-ink); text-decoration: underline; text-decoration-color: var(--gold-line); text-underline-offset: 4px; }

@@ -46,7 +46,7 @@ function person(content) {
   const a = content.about;
   // Her own words about her work: the paragraph after her hello. The photo is the one on the page.
   const words = String(a.bio || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean);
-  const photo = String(a.photo || '');
+  const photo = String(a.photo || '').trim();
   return {
     '@type': 'Person',
     ...at(content, '#karine'),
@@ -116,12 +116,14 @@ export function pageGraph(content, { url, h1, trail, description, summary, servi
     if (party) nodes.push({ '@type': 'Service', ...at(content, '#service-parties'), name: party.title, provider: businessRef(content), ...own });
   } else if (service === 'online') {
     const s = content.services.find(x => x.id === 'readings');
-    nodes.push({
+    if (s) nodes.push({
       ...serviceNode(content, { ...s, formats: ['online'] }), ...at(content, '#service-readings-online'), ...own,
       availableChannel: { '@type': 'ServiceChannel', name: content.booking.platforms.join(', '), serviceUrl: url }
     });
   } else if (service) {
-    nodes.push({ ...serviceNode(content, content.services.find(x => x.id === service)), ...own });
+    // A service she no longer offers is not described. The page itself still builds.
+    const s = content.services.find(x => x.id === service);
+    if (s) nodes.push({ ...serviceNode(content, s), ...own });
   }
   if (about || article) nodes.push(person(content));
   if (article) {

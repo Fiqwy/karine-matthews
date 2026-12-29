@@ -36,7 +36,7 @@ export function lookup(content, path) {
       ? (Array.isArray(node) ? node.find(x => x && NAMES.some(n => x[n] === m[2])) : undefined)
       : node[m[1]];
   }
-  if (node === undefined || node === null || node === '' || (Array.isArray(node) && !node.length)
+  if (node === undefined || node === null || (typeof node === 'string' && !node.trim()) || (Array.isArray(node) && !node.length)
     || (/\.(price|amount)$/.test(path) && !(Number(node) > 0))) throw new Missing(`{{content: ${path}}}`);
   return node;
 }

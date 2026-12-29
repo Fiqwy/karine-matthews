@@ -54,7 +54,9 @@ proof.forEach(f => ok(same(f), `${f} (Search Console verification) is missing or
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const squash = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 // Everything she can edit, as one run of plain words, whatever its line breaks.
-const { overrides } = await import(pathToFileURL(join(DIST, 'content.client.js')).href);
+const { overrides: asTyped } = await import(pathToFileURL(join(DIST, 'content.client.js')).href);
+const { wholeText } = await import(pathToFileURL(join(DIST, 'content.js')).href);
+const overrides = wholeText(asTyped);          // as the site reads it
 const hersFlat = squash((function flat(v) {
   return typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(flat).join(' \n ') : '';
 })(overrides));
@@ -152,6 +154,8 @@ for (const f of pages) {
 
   // Only addresses a page may use. Hers are cleaned by the build, so one here is our own mistake.
   [...h.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map(m => decode(m[1])).forEach(r => ok(safeHref(r) !== null, `${f}: the link "${r.slice(0, 60)}" is not one a page may use`));
+  // One phone number: every call and text link is hers, the same everywhere.
+  refs.filter(([, r]) => /^(tel|sms):/i.test(r) && !isHers(r)).forEach(([, r]) => ok(r === content.booking.phoneHref || r.startsWith(`${content.booking.smsHref}?`), `${f}: ${r.slice(0, 30)} is not her number`));
   // Every booking link names a session the form knows, and brings the form into view.
   refs.filter(([, r]) => r.includes('?book=')).forEach(([, r]) =>
     ok(/\?book=[^#&]*(&format=online)?#book$/.test(r) && bookable.has((r.match(/\?book=([^#&]*)/) || [])[1]), `${f}: ${r} is not a booking the form knows`));
@@ -211,7 +215,7 @@ for (const f of pages) {
     const file = inPages.find(([, t]) => t === sourceOf[addressOf(f).slice(ORIGIN.length - 1)]);
     if (article && file && lastChanged([file[0]])) ok(/^\d{4}-\d\d-\d\dT/.test(article.datePublished) && /^\d{4}-\d\d-\d\dT/.test(article.dateModified) && article.datePublished <= article.dateModified, `${f}: the article has no dates, or they are the wrong way round`);
     const who = nodes.find(n => n['@type'] === 'Person');
-    if (who && content.about.photo && content.about.bio) ok(who.image && who.description, `${f}: Karine's entry has no photo or description`);
+    if (who && String(content.about.photo || '').trim() && content.about.bio) ok(who.image && who.description, `${f}: Karine's entry has no photo or description`);
     const reiki = nodes.find(n => n['@id'] === `${ORIGIN}#service-reiki`);
     if (reiki) {
       const areas = reiki.areaServed.map(a => a.name);

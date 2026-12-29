@@ -6,7 +6,7 @@
 // HTML when this runs and it only attaches behaviour (see render/dom.js).
 // ============================================================
 import { content } from './content.js';
-import { priceAUD, safeHref } from './render/html.js';
+import { priceAUD, safeHref, textBody } from './render/html.js';
 import {
   homeOps, posterHtml, bookingSessions, FORMAT_HINT, photoIsSent
 } from './render/home.js';
@@ -1090,7 +1090,9 @@ function openMessagesApp(body) {
     window.addEventListener('pagehide', onLeave);
     const timer = setTimeout(() => finish(false), 1500);
     try {
-      window.location.href = `${content.booking.smsHref}?&body=${encodeURIComponent(body)}`;
+      const to = safeHref(`${content.booking.smsHref}?&body=${textBody(body)}`);
+      if (to === null) return finish(false);
+      window.location.href = to;
     } catch (_) {
       finish(false);
     }
@@ -1277,7 +1279,7 @@ function initOutcomePanel(photo) {
 
   const phone = (content.booking && content.booking.phone) || '';
   const fill = (t) => String(t || '').replace('{phone}', phone);
-  const smsLink = (text) => `${(content.booking && content.booking.smsHref) || ''}?&body=${encodeURIComponent(text || '')}`;
+  const smsLink = (text) => `${(content.booking && content.booking.smsHref) || ''}?&body=${textBody(text)}`;
 
   function setTextLink(label, message, primary) {
     const can = !!(label && content.booking && content.booking.smsHref && safeHref(content.booking.smsHref) !== null);
