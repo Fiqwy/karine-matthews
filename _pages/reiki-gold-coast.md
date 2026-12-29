@@ -7,15 +7,18 @@ crumb: Reiki
 nav: Reiki
 footer: Reiki
 order: 2
-eyebrow: {{content: services[reiki].name}}
+eyebrow: Reiki with Karine S. Matthews
 lead: {{content: reikiSupports.emotional}}
 prices: reiki
 quote: {{quote: Catherine H. | google | She is so warm and nurturing and created a safe space during my session. | about a reading}}
 book: reiki
 service: reiki
 ---
-## Reiki on the Gold Coast *at a glance*
-Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[reiki].options[60].price}}. I only offer it in person, so you come to my space in Gilston.
+## Reiki *at a glance*
+
+@ {{content: services[reiki].name}}
+
+Reiki with me in Gilston is {{content: services[reiki].options[60].label}} for ${{content: services[reiki].options[60].price}}, in person only.
 
 | | |
 |---|---|
@@ -30,6 +33,9 @@ Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[
 {{karine: Karen P. | facebook | Karine has a beautiful, calming energy that made me feel so at ease during my reading.}}
 
 ## What is a Reiki session *like?*
+
+@ Your session
+
 {{style: centre}}
 
 {{faq: What is Reiki like? | without Reiki is a complement to, not a replacement for, medical care.}}
@@ -41,14 +47,25 @@ Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[
 {{content: reikiSupports.note}}
 
 ## Can Reiki replace *medical care?*
+
+@ Good to know
+
+{{style: dusk}}
+
 No. Please keep seeing your doctor, and keep taking anything they have given you. It is a good idea to let them know you are having Reiki.
 
 {{content: legal.docs.disclaimer.sections[About Reiki].p.1 | without It is a gentle, deeply relaxing practice, and many people simply feel calmer and lighter afterwards.}}
 
 ## What should I wear *to Reiki?*
+
+@ Getting ready
+
 Wear something soft and loose that you can rest in, because you stay fully clothed the whole time. You don't need to know anything about Reiki before you come.
 
 ## Where do I go *for Reiki?*
+
+@ Where
+
 {{style: photo}}
 
 You come to me in Gilston, in the Gold Coast Hinterland. {{drive-line: Nerang, Worongary, Mudgeeraba, Robina}} You can see [the drive from other suburbs](/areas/) too.
@@ -86,6 +103,10 @@ Reiki is one kind of energy healing, and it is the kind I offer. Other people ma
 
 ## Book *Reiki*
 Reiki will already be chosen for you. Tick the days that suit you, then press send. Your booking comes straight to me, and I will text you back to find a time.
+
+{{open-days: all}}
+
+{{button: closing}}
 
 {{content: legal.docs.terms.sections[Booking a session].p.1}}
 

@@ -7,7 +7,7 @@ crumb: Readings
 nav: Readings
 footer: Psychic readings and prices
 order: 1
-eyebrow: {{content: services[readings].name}}
+eyebrow: Readings with Karine S. Matthews
 lead: {{content: services[readings].tagline}}
 prices: readings
 where: In person in Gilston, or online
@@ -15,13 +15,11 @@ quote: {{quote: Kel S. | facebook | She has a warm, compassionate nature and mad
 book: readings-30
 service: readings
 ---
-## What does a psychic reading *on the Gold Coast cost?*
-A psychic reading on the Gold Coast with me is ${{content: services[readings].options[30].price}} for 30 minutes or ${{content: services[readings].options[60].price}} for 60 minutes. It is always one-on-one. You can come to my space in Gilston or meet me online, and the price is the same either way.
+## What does *a reading cost?*
 
-| Session | Price |
-|---|---|
-| [{{content: services[readings].options[30].label}}](/?book=readings-30#book) | ${{content: services[readings].options[30].price}} {{content: booking.priceSuffix}} |
-| [{{content: services[readings].options[60].label}}](/?book=readings-60#book) | ${{content: services[readings].options[60].price}} {{content: booking.priceSuffix}} |
+@ {{content: services[readings].name}}
+
+A reading with me in Gilston costs ${{content: services[readings].options[30].price}} for 30 minutes or ${{content: services[readings].options[60].price}} for 60. It is always one-on-one, and it is the same price online.
 
 {{content: legal.docs.terms.sections[Prices].p.0}}
 
@@ -40,6 +38,9 @@ If you would like to compare, I have written a guide to [what a psychic reading 
 {{karine: Catherine H. | google | She is so warm and nurturing and created a safe space during my session.}}
 
 ## What happens *in a reading?*
+
+@ How it works
+
 {{style: dusk}}
 
 {{faq: What happens in a reading?}}
@@ -49,6 +50,9 @@ If you would like to compare, I have written a guide to [what a psychic reading 
 <!-- image: assets/space/02-tarot-spread.jpg | A tarot spread laid out on velvet on Karine's reading table -->
 
 ## What is the difference between *a psychic and a mediumship reading?*
+
+@ Both in one
+
 A psychic reading looks at you and the path you are on. A mediumship reading is about loved ones in spirit. You do not have to pick one before you book, because I blend both in the same session. My guide explains [psychic, medium, clairvoyant and tarot](/guides/psychic-medium-clairvoyant-tarot/) in plain words.
 
 The tarot cards and the pendulum are tools I use along the way. If you are hoping for more of one thing, tell me when you book.
@@ -56,12 +60,20 @@ The tarot cards and the pendulum are tools I use along the way. If you are hopin
 <!-- image: assets/space/01-table.jpg | Karine's reading table with crystal spheres, tarot cards and tumbled stones -->
 
 ## Can I come in person, *or have my reading online?*
-You can do either. In-person readings are held in Gilston, in the Gold Coast Hinterland, and you can see [the drive from your suburb](/areas/). Online readings are by FaceTime, WhatsApp or Zoom, and you can join from anywhere.
+
+@ Where
+
+{{style: centre}}
+
+Either is fine. In-person readings are held in Gilston, in the Gold Coast Hinterland. Here is [the drive from your suburb](/areas/). Online readings are by FaceTime, WhatsApp or Zoom, and you can join from anywhere.
 
 I do not offer readings over the phone. You can see how the video calls work on my [online readings page](/online-psychic-readings/).
 
 ## What should I do *before I come?*
-You only need to do two things. Send me a recent selfie, and have a think about what you would like me to look at. If nothing comes to mind, that is fine too.
+
+@ Getting ready
+
+Have a think about what you would like me to look at. If nothing comes to mind, that is fine too.
 
 If this is your first time, I have written a short guide on [how to get ready for your first reading](/guides/your-first-reading/).
 
@@ -91,6 +103,9 @@ No, I cannot promise that. I stay open to whoever comes through, and I will be h
 ### What if I need to cancel or change my time?
 {{faq: What if I need to cancel or change my time?}}
 
+### Is there an age limit?
+{{content: legal.docs.disclaimer.sections[Adults only].p.0}}
+
 ### Where are you based?
 {{faq: Where are you based?}}
 
@@ -100,8 +115,15 @@ Choose a reading if you have questions, or if you would like to hear what comes 
 ## Book *a reading*
 Choose your session, tick the days that suit you, then press send. Your booking comes straight to me, and I will text you back to find a time.
 
-{{content: legal.docs.terms.sections[Booking a session].p.1}}
+| Session | Price |
+|---|---|
+| [Book {{content: services[readings].options[30].label}}](/?book=readings-30#book) | ${{content: services[readings].options[30].price}} {{content: booking.priceSuffix}} |
+| [Book {{content: services[readings].options[60].label}}](/?book=readings-60#book) | ${{content: services[readings].options[60].price}} {{content: booking.priceSuffix}} |
 
-I am closed on Wednesdays, and weekends are afternoons only.
+{{open-days: all}}
+
+{{button: closing}}
+
+{{content: legal.docs.terms.sections[Booking a session].p.1}}
 
 {{content: booking.responseTimeLabel}}

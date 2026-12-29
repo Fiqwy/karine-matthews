@@ -79,7 +79,6 @@ export function siteFooter(content, year, pages = SITE_PAGES) {
           <ul>
             <li><a href="./#services">Sessions</a></li>
             <li><a href="./#journey">How it works</a></li>
-            <li><a href="./#about">About</a></li>
             <li><a href="./#faq">FAQ</a></li>
           </ul>
         </div>

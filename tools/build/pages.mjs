@@ -26,6 +26,8 @@
 //   service      for the structured data: readings, reiki, online or parties
 //   about        yes for the page about Karine herself
 //   article      yes for a guide            script   one more module the page needs
+//   summary      a guide's one line on the Guides page, in her voice
+//   portrait     yes when the first photo is of Karine, so a phone never crops her
 //   index        no keeps it out of search  closing  no when the last section is an ordinary one
 //
 // The words are explained in page.mjs, the {{tokens}} in tokens.mjs.
@@ -57,12 +59,14 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const warn = (m) => console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'WARNING '}${m}`);
 
 // ---- header, phone menu and footer of every page from _pages/ ----
-function shell(content, files, page, main, year, list) {
+function shell(content, files, page, main, year, list, floatButton) {
   const { meta } = page;
   const party = meta.button === 'party';
   const first = meta.book || meta.close;
   const book = party ? esc(partySms(content)) : first ? bookHref(content, meta, first) : './#book';
   const bookLabel = party ? 'Ask about a party' : 'Book a session';
+  // The round button on phones: this page's own way to book. The voucher page has its form on it.
+  const near = meta.script === 'voucher-page.js' ? { href: '#next', label: 'Order a voucher' } : { href: book, label: party ? 'Text Karine about a party' : bookLabel };
   const here = (f) => f === page ? ' aria-current="page"' : '';
   const link = (f, label) => `<a href=".${esc(f.meta.url)}"${here(f)}>${esc(label)}</a>`;
   return `<body class="page">
@@ -98,6 +102,8 @@ function shell(content, files, page, main, year, list) {
   <footer class="footer">${siteFooter(content, year, list)}
   </footer>
 
+  ${floatButton.replace(/href="[^"]*"/, () => `href="${near.href}"`).replace(/aria-label="[^"]*"/, () => `aria-label="${near.label}"`)}
+
   <script defer src="analytics.js"></script>
   <script type="module" src="page.js"></script>${meta.script ? `
   <script type="module" src="${esc(meta.script)}"></script>` : ''}
@@ -127,7 +133,7 @@ function fromFile(content, files, page, year, list, parts) {
     index,
     sources: [page.file, 'content.js'],
     scaffold: 'index.html',
-    body: shell(content, files, page, main, year, list),
+    body: shell(content, files, page, main, year, list, parts['float-button']),
     ops: [],
     holds: 'main',
     entry: ['page.js', ...(meta.script ? [meta.script] : [])],
@@ -162,9 +168,11 @@ export function sitePages(content, year) {
       </div></div>`
   } : {};
 
-  // The guides, each with its own heading and description.
-  parts.guides = `<div class="guide-list">${files.filter(f => f.meta.article === 'yes').map(f =>
-    `<article class="svc-card"><h3 class="svc-name"><a href=".${esc(f.meta.url)}">${esc(plainTitle(f.meta.h1))}</a></h3><p class="page-p">${esc(describe(content, f))}</p></article>`).join('')}</div>`;
+  parts['float-button'] = outer(home, 'floatMsg');
+  // The guides as her numbered cards, each with its own heading and its line from `summary`.
+  const guides = files.filter(f => f.meta.article === 'yes');
+  parts.guides = `<ol class="page-cards page-cards--${guides.length}">${guides.map((f, i) =>
+    `<li class="journey-card"><div class="journey-step" aria-hidden="true">0${i + 1}</div><h3 class="journey-card-title"><a href=".${esc(f.meta.url)}">${esc(plainTitle(f.meta.h1))}</a></h3><p class="journey-card-body">${esc(f.meta.summary || describe(content, f))}</p></li>`).join('')}</ol>`;
 
   return [
     {

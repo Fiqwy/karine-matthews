@@ -38,7 +38,7 @@ MUST = {   # what makes each page hers: the portrait, the dark chapter, the wide
     'your-first-reading': ('#karine img', '.page-dusk .journey-step'),
     'areas': ('#karine img', '.page-table--drives', '.page-dusk .page-table', '.page-hero .page-photo img'),
     'about': ('.page-hero img[src*="about/"]', 'img[src*="expo/"]', '.page-wide img', '.page-dusk .journey-step', '#reviews .voice-card'),
-    'guides': ('.guide-list a[href*="your-first-reading"]', '.guide-list a[href*="psychic-reading-cost"]', '.guide-list a[href*="clairvoyant"]'),
+    'guides': ('.page-cards a[href*="your-first-reading"]', '.page-cards a[href*="psychic-reading-cost"]', '.page-cards a[href*="clairvoyant"]'),
     'psychic-reading-cost': ('.page-dusk', '.page-hero .svc-options'),
     'psychic-medium-clairvoyant-tarot': ('.page-dusk', '.page-table'),
 }

@@ -29,6 +29,8 @@ from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASELINE = os.path.join(HERE, 'stage_a_baseline.json')
 ADDED = '.more-links,.welcome-who,.where-i-am,.footer-pages,#voucherAmountNote'
+# The one sentence of hers that was changed on purpose: Reiki is in person only. Now, then before.
+REWORDED = ('a reading, in person or online, or a Reiki healing in person.', 'a reading or a Reiki healing, in person or online.')
 ADDED_IDS = {'welcomeWho', 'journeyMore', 'vouchersMore', 'whereIAm', 'footerPages', 'voucherAmountNote', 'aboutMore'}
 SIZES = ((390, 664), (1440, 900))
 LOCAL = ('localhost', '127.0.0.1', '::1')
@@ -138,7 +140,7 @@ def main():
                 for key, e in exp['sections'].items():
                     g = got['sections'].get(key)
                     if not g: continue
-                    c.ok(text_hash(g['raw']) == e['text'], f'{name}: text of #{key} changed')
+                    c.ok(text_hash(g['raw'].replace(*REWORDED)) == e['text'], f'{name}: text of #{key} changed')
                     c.ok(all(abs(x - y) <= 1 for x, y in zip(g['box'], e['box'])),
                          f"{name}: #{key} moved, was {e['box']} now {g['box']}")
                 c.ok(page.evaluate('window.__beacons.length') == 0 and not posts, f'{name}: a beacon was attempted')

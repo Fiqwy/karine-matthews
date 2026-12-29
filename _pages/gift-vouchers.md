@@ -7,15 +7,18 @@ crumb: Gift vouchers
 nav: Vouchers
 footer: Order a gift voucher
 order: 5
-eyebrow: {{content: vouchers.eyebrow}}
+eyebrow: From Karine S. Matthews
 lead: {{content: vouchers.emotional}}
 prices: vouchers
 sample: voucher-sample
 button: Order a voucher | #next
 script: voucher-page.js
 ---
-## Which psychic reading gift voucher *should I choose?*
-A psychic reading gift voucher can be for 30 or 60 minutes. You can also give Reiki, or any amount in whole dollars. If you're not sure what they would like, choose an amount and let them pick the session. You can also read [what a psychic reading costs](/guides/psychic-reading-cost/) first.
+## Which voucher *should I choose?*
+
+@ Amounts
+
+A reading voucher can be for 30 or 60 minutes. You can also give Reiki, or any amount in whole dollars. If you're not sure what they would like, choose an amount and let them pick the session. You can also read [what a psychic reading costs](/guides/psychic-reading-cost/) first.
 
 | Voucher | Amount |
 |---|---|
@@ -29,6 +32,9 @@ Readings can be in person in Gilston, on the Gold Coast, or online. Reiki is in 
 <!-- image: assets/space/05-crystals.jpg | Rose quartz and clear quartz spheres, sage and tumbled crystals on Karine's altar -->
 
 ## How do I *order and pay?*
+
+@ How it works
+
 {{style: dusk}}
 
 1. **Choose the gift** Pick a reading, Reiki or any amount in the form below, and add the two names.
@@ -40,10 +46,13 @@ If you need it by a certain day, put the date in your text. I'll let you know if
 [NEEDS KARINE: Do you send a voucher as a picture by text or as a printed card, and how soon after payment?]
 
 ## How long does a gift voucher last, *and how is it used?*
-They book a session with me and let me know they have a voucher.
+
+@ Using it
+
+The person you give it to books a session with me, and tells me they have a voucher.
 
 - {{content: vouchers.terms.0}}
-- It can go toward any session with me: a reading, in person or online, or Reiki in person.
+- {{content: vouchers.terms.1}}
 - {{content: vouchers.terms.2}}
 - {{content: vouchers.terms.3}}
 

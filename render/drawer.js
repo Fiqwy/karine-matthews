@@ -12,6 +12,7 @@ export function initDrawer({ onOpen, onClose } = {}) {
     drawer.removeAttribute('inert');
     drawer.setAttribute('aria-hidden', 'false');
     burger.setAttribute('aria-expanded', 'true');
+    burger.setAttribute('aria-label', 'Close menu');
     document.body.style.overflow = 'hidden';
     if (onOpen) onOpen();
     const first = drawer.querySelector('a');
@@ -23,6 +24,7 @@ export function initDrawer({ onOpen, onClose } = {}) {
     drawer.setAttribute('inert', '');
     drawer.setAttribute('aria-hidden', 'true');
     burger.setAttribute('aria-expanded', 'false');
+    burger.setAttribute('aria-label', 'Open menu');
     document.body.style.overflow = '';
     if (onClose) onClose();
   }

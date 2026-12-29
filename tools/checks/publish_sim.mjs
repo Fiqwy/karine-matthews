@@ -59,7 +59,7 @@ const cases = [
   }, { prices: true, warns: /says \$90/ }],
   ['a price in the thousands', (o) => { list(o, 'services').forEach(s => s.options.forEach(x => { x.price *= 1000; })); }],
   // A length can be called anything: pages and booking links know it by its id.
-  ...['30 mins', 'Half an hour'].map(label => [`a session length renamed to "${label}"`, (o) => { list(o, 'services')[0].options[0].label = label; }, { on: 'psychic-readings-gold-coast', has: `book=readings-30#book">${label}<`, hasToo: '$90' }]),
+  ...['30 mins', 'Half an hour'].map(label => [`a session length renamed to "${label}"`, (o) => { list(o, 'services')[0].options[0].label = label; }, { on: 'psychic-readings-gold-coast', has: `book=readings-30#book">Book ${label}<`, hasToo: '$90' }]),
   ['every session length renamed, and no ids', (o) => { list(o, 'services').forEach(s => s.options.forEach((x, i) => { delete x.id; x.label = `Option ${'one two three'.split(' ')[i]}`; })); }, { warns: /options\[30\]/ }],
   ['a session length removed', (o) => { list(o, 'services')[0].options.pop(); }, { warns: /options\[60\]/, on: 'psychic-readings-gold-coast', gone: '$150' }],
   ['a price blanked', (o) => { list(o, 'services')[0].options[0].price = ''; }, { warns: /options\[30\]\.price/, on: 'psychic-readings-gold-coast', gone: '$0' }],

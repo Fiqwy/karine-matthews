@@ -419,7 +419,7 @@ const base = {
     termsHeading: "The fine print, kindly",
     terms: [
       "Your voucher is valid for 3 years from the day it is bought. The issue date and the expiry are both written on it.",
-      "It can go toward any session with me, whether that is a reading or a Reiki healing, in person or online.",
+      "It can go toward any session with me, whether that is a reading, in person or online, or a Reiki healing in person.",
       "If the session costs more than the voucher, you simply pay the difference. If it costs less, the rest stays on the voucher until it expires.",
       "Vouchers cannot be swapped for cash or refunded if you change your mind. That does not take away your rights under the Australian Consumer Law."
     ],
@@ -1163,7 +1163,7 @@ const base = {
             h: "Gift vouchers",
             p: [
               "A gift voucher is valid for 3 years from the day it is bought. Both the issue date and the date it runs out are written on the voucher itself, so nobody has to work it out.",
-              "A voucher can go toward any session with me: a reading or a Reiki healing, in person or online. Whoever you give it to has exactly the same rights over it as you do.",
+              "A voucher can go toward any session with me: a reading, in person or online, or a Reiki healing in person. Whoever you give it to has exactly the same rights over it as you do.",
               "If the session chosen costs more than the voucher, the difference is paid on the day. If it costs less, whatever is left stays on the voucher until it expires.",
               "There are no fees of any kind on a voucher. It does not lose value while it waits, and it costs nothing to use.",
               "Vouchers cannot be exchanged for cash, and they are not refundable if you change your mind. That does not limit anyone's rights under the Australian Consumer Law, and that applies to the person who receives the voucher just as much as to the person who bought it.",

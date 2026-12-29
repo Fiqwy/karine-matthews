@@ -24,6 +24,12 @@ FIRST = """()=>{const b=s=>{const e=document.querySelector(s);if(!e)return null;
 SMALL = """()=>[...document.querySelectorAll('#nav a,#burger,.crumbs a,.footer a,.btn,.page-table a,.page-list a,.faq-q')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height<43.5)
   .map(e=>e.innerText.trim().slice(0,30)+' '+Math.round(e.getBoundingClientRect().height))"""
 
+# The round booking button: where it is, whether it can be seen, and anything it sits on that it must not.
+FLOAT = """()=>{const b=document.querySelector('#floatMsg'), r=b.getBoundingClientRect(), s=getComputedStyle(b);
+  const on=s.display!=='none'&&s.visibility==='visible'&&+s.opacity>0.01;
+  const hit=on?[...document.querySelectorAll('#next a,#next input,#next label,.footer a')].filter(e=>{const q=e.getBoundingClientRect();return q.width&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top}).map(e=>e.innerText.trim().slice(0,30)):[];
+  return {on,hit,size:r.width,inside:r.right<=innerWidth&&r.bottom<=innerHeight,href:b.getAttribute('href'),label:b.getAttribute('aria-label')}}"""
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
@@ -67,6 +73,18 @@ def main():
                         c.ok(page.evaluate("(()=>{const d=document.querySelector('#drawer');const r=d.getBoundingClientRect();return !d.inert&&r.top===0&&d.contains(document.activeElement)})()"), f'{name}: the menu does not open')
                         page.keyboard.press('Escape'); page.wait_for_timeout(500)
                         c.ok(page.evaluate("document.querySelector('#drawer').inert&&document.body.style.overflow===''&&document.activeElement.id==='burger'"), f'{name}: the menu does not close')
+                    c.ok(not page.evaluate(FLOAT)['on'], f'{name}: the round button is there before any scrolling')
+                    if size == SIZES[0]:
+                        end = page.evaluate("(document.querySelector('#next')||document.querySelector('.footer')).getBoundingClientRect().top+scrollY-innerHeight"); shown = 0
+                        for y in list(range(0, page.evaluate('document.documentElement.scrollHeight'), 330)) + [99999]:
+                            page.evaluate("y=>window.scrollTo({top:y,behavior:'instant'})", y); page.wait_for_timeout(420)
+                            b = page.evaluate(FLOAT); shown += b['on']
+                            c.ok(b['on'] == (601 <= y < end) and not b['hit'], f"{name}: the round button at {y}: seen {b['on']}, on top of {b['hit']}")
+                            if b['on']: c.ok(b['size'] >= 44 and b['inside'], f'{name}: the round button is not whole at {y}')
+                        c.ok(shown > 0 or path == '/404.html', f'{name}: the round button never shows')
+                        own = {'/psychic-parties-gold-coast/': r'^sms:.*psychic%20party', '/gift-vouchers/': r'^#next$', '/reiki-gold-coast/': r'\?book=reiki#book$', '/online-psychic-readings/': r'\?book=readings-30&format=online#book$', '/404.html': r'#book$'}
+                        c.ok(re.search(own.get(path, r'\?book=readings-30#book$'), b['href']) and b['label'], f"{name}: the round button goes to {b['href']}")
+                        page.evaluate("window.scrollTo({top:0,behavior:'instant'})"); page.wait_for_timeout(420)
                     if page.locator('.faq-q').count():
                         page.locator('.faq-q').first.click()
                         c.ok(page.evaluate("document.querySelector('.faq-a').getBoundingClientRect().height") > 10, f'{name}: a question does not open')

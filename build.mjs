@@ -47,7 +47,7 @@ const SCRIPTS = [
   ...readdirSync(join(ROOT, 'vendor')).filter(f => f.endsWith('.js')).sort().map(f => `vendor/${f}`)
 ];
 const AS_IS = [
-  'CNAME', 'robots.txt', 'sw.js',
+  'CNAME', 'robots.txt', 'sw.js', 'favicon.ico', 'favicon.svg', 'icon-192.png', 'apple-touch-icon.png',
   // Search Console ownership. Without this file Google drops the verification.
   ...rootFiles.filter(f => /^google[0-9a-f]+\.html$/.test(f)),
   // The IndexNow key (tools/build/indexnow.mjs).

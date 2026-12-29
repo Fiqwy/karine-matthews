@@ -7,16 +7,20 @@ crumb: Online readings
 nav: Online
 footer: Online readings
 order: 3
-eyebrow: {{content: services[readings].name}}
+eyebrow: Online with Karine S. Matthews
 lead: {{content: services[readings].tagline}}
 prices: readings
+where: By {{platforms: all}}
 book: readings-30
 format: online
 quote: {{quote: Kel S. | facebook | She has a warm, compassionate nature and made me feel comfortable from the very beginning.}}
 service: online
 ---
 ## How does an online *psychic reading work?*
-We meet on a video call, just you and me. You choose FaceTime, WhatsApp or Zoom when you book. I offer psychic and mediumship readings online, so you can be anywhere in Australia, or overseas. If you are not sure of the words, see [the difference between a psychic and a medium](/guides/psychic-medium-clairvoyant-tarot/).
+
+@ How it works
+
+An online reading with me is a video call, just the two of us. You choose FaceTime, WhatsApp or Zoom when you book. I offer psychic and mediumship readings online, so you can be anywhere in Australia, or overseas. If you are not sure of the words, see [the difference between a psychic and a medium](/guides/psychic-medium-clairvoyant-tarot/).
 
 {{faq: What happens in a reading?}}
 
@@ -27,12 +31,10 @@ We meet on a video call, just you and me. You choose FaceTime, WhatsApp or Zoom 
 <!-- image: assets/space/01-table.jpg | Karine's reading table with crystal spheres, tarot cards and tumbled stones -->
 
 ## How much is *an online reading?*
-An online reading is ${{content: services[readings].options[30].price}} for 30 minutes or ${{content: services[readings].options[60].price}} for 60 minutes. That is the same as a reading in person.
 
-| Session | Price |
-|---|---|
-| [{{content: services[readings].options[30].label}}](/?book=readings-30&format=online#book) | ${{content: services[readings].options[30].price}} {{content: booking.priceSuffix}} |
-| [{{content: services[readings].options[60].label}}](/?book=readings-60&format=online#book) | ${{content: services[readings].options[60].price}} {{content: booking.priceSuffix}} |
+@ {{content: services[readings].name}}
+
+It is ${{content: services[readings].options[30].price}} for 30 minutes or ${{content: services[readings].options[60].price}} for 60, the same as a reading in person.
 
 {{content: booking.payment.online}}
 
@@ -41,6 +43,9 @@ An online reading is ${{content: services[readings].options[30].price}} for 30 m
 {{karine: Rupi B. | google | I loved connecting one-on-one with Karine, and very much appreciated her presence, and comprehensive insights.}}
 
 ## How do I get ready *for a video reading?*
+
+@ Getting ready
+
 Find a quiet spot where no one will walk in on you. Check that your internet is working and your phone or laptop is charged. Have your selfie sent to me before the day.
 
 {{content: legal.docs.privacy.sections[Your selfie].p.0}}
@@ -48,18 +53,21 @@ Find a quiet spot where no one will walk in on you. Check that your internet is 
 ### What time zone are you in?
 All my times are Queensland time. We do not have daylight saving here, so in summer Sydney and Melbourne are one hour ahead of me. If you are overseas, tell me where you are when you book, and we will work out a time together.
 
-I am closed on Wednesdays, and weekends are afternoons only.
+{{open-days: all}}
 
 ## Is an online reading *different from one in person?*
+
+@ Online or in person
+
 {{style: dusk}}
 
-The main change is that we talk by video and you stay at home. The length and the price are the same. I ask for your selfie first either way, and you can bring the same questions.
+The main change is that we talk by video and you stay at home. The length and the price are the same. You can bring the same questions, too.
 
 {{content: journey.modes}}
 
 If you live near the Gold Coast and would rather sit with me, you can [come and see me in Gilston](/psychic-readings-gold-coast/). Here is [the drive from your suburb](/areas/).
 
-## What a client says *about reading online*
+## What a client says *about an online reading*
 Sally has had readings with me both ways, online and in person. These are Sally's own words, from Google.
 
 {{review: Sally G. | google}}
@@ -83,11 +91,21 @@ No. Reiki is in person only, in Gilston. You can read more on my [Reiki page](/r
 
 {{content: legal.docs.disclaimer.sections[No outcome is promised].p.1}}
 
+### Is there an age limit?
+{{content: legal.docs.disclaimer.sections[Adults only].p.0}}
+
 ### What if I need to cancel or change my time?
 {{faq: What if I need to cancel or change my time?}}
 
 ## Book *an online reading*
 Online will already be chosen for you. Choose 30 or 60 minutes, pick how you would like to call, and tick the days that suit you. Then press send. Your booking comes straight to me, and I will text you back to find a time.
+
+| Session | Price |
+|---|---|
+| [Book {{content: services[readings].options[30].label}}](/?book=readings-30&format=online#book) | ${{content: services[readings].options[30].price}} {{content: booking.priceSuffix}} |
+| [Book {{content: services[readings].options[60].label}}](/?book=readings-60&format=online#book) | ${{content: services[readings].options[60].price}} {{content: booking.priceSuffix}} |
+
+{{button: closing}}
 
 {{content: legal.docs.terms.sections[Booking a session].p.1}}
 

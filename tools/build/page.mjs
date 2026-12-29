@@ -13,6 +13,7 @@
 //   holds {{review: …}}            review cards, the same card as the homepage
 //   starts "Questions people ask"  the homepage's question accordion, and the FAQ schema
 //   the last one                   the closing call to action
+// A line starting "@ " under a heading is the small gold label above it.
 //   {{style: dusk}}                the homepage's dark chapter. Steps become its numbered cards
 //   {{style: photo}}               its first photo runs the full width, above the words
 //   {{style: centre}}              the homepage's centred, sand coloured section
@@ -99,13 +100,15 @@ export function renderPage(content, page, parts) {
   }
   const button = () => {
     if (meta.book) return bookButton(meta.book);
-    if (meta.button === 'party') return partyButton(content) + orCall;
+    if (meta.button === 'party') return partyButton(content, 'Text Karine about a party') + orCall;
     const [label, href] = meta.button.split('|').map(x => x.trim());
     return `<a href="${address(href)}" class="btn btn-primary">${esc(label)} ${ARROW}</a>`;
   };
   // A text link does nothing on most desktop computers, so there it always has the number beside it.
   const orCall = `<a class="or-call" href="${esc(content.booking.phoneHref)}">or call <b>${esc(content.booking.phone)}</b></a>`;
   const textButton = () => `<a href="${esc(bookingSms(content, "I'd like to book a session."))}" class="btn btn-ghost">Text Karine</a>${orCall}`;
+  // Both ways to reach her, as buttons.
+  const contactButtons = () => `<a href="${esc(bookingSms(content, "I'd like to book a session."))}" class="btn btn-primary">Text Karine ${ARROW}</a><a href="${esc(content.booking.phoneHref)}" class="btn btn-ghost">Call ${esc(content.booking.phone)}</a>`;
   // The last button of the page: `close` and `close_link` when they differ from the first.
   const closingButtons = () => {
     if (!meta.close) return button() + (meta.book ? textButton() : '');
@@ -180,11 +183,11 @@ export function renderPage(content, page, parts) {
       return { step: String(i + 1).padStart(2, '0'), title, body };
     }));
     if (b.startsWith('|')) return table(b.split('\n'));
-    if (b.startsWith('- ')) return `<ul class="page-list">${b.split('\n').map(l => `<li>${inline(l.replace(/^- /, ''))}</li>`).join('')}</ul>`;
+    if (b.startsWith('- ')) return `<ul class="page-list${b.startsWith('- [') ? ' page-list--links' : ''}">${b.split('\n').map(l => `<li>${inline(l.replace(/^- /, ''))}</li>`).join('')}</ul>`;
     const alone = b.match(/^\{\{(.+?)\}\}$/);
     if (alone) {
       const { kind, value } = resolve(content, alone[1]);
-      if (kind === 'button') return `<div class="cta-strip-ctas">${closingButtons()}</div>`;
+      if (kind === 'button') return `<div class="cta-strip-ctas">${value === 'contact' ? contactButtons() : closingButtons()}</div>`;
       if (kind === 'block') {
         if (!parts[value]) throw new Missing(`{{block: ${value}}}`);
         return parts[value];
@@ -208,6 +211,7 @@ export function renderPage(content, page, parts) {
     if (!s) throw new Error(`${meta.url}: words before the first heading`);
     const style = b.match(/^\{\{style: (\w+)\}\}$/);
     if (style) { s.style = style[1]; continue; }
+    if (b.startsWith('@ ')) { s.label = b.slice(2); continue; }
     if (b.startsWith('### ')) { s.subs.push({ title: b.slice(4), blocks: [] }); continue; }
     // The first photo opens the page.
     const image = !heroImage && !meta.sample && b.match(IMAGE);
@@ -228,7 +232,12 @@ export function renderPage(content, page, parts) {
   };
   const faq = [];
 
-  const head = (title, more = '') => `<div class="section-head"><h2>${twoTone(title)}</h2>${more}</div>`;
+  // The small gold label over a heading, as every homepage section has.
+  const label = (s, usual = '') => {
+    const words = s.label ? attempt('a label', () => fillText(content, s.label)) : usual;
+    return words ? `<p class="eyebrow">${eyebrowHtml(words)}</p>` : '';
+  };
+  const head = (s, more = '', usual = '') => `<div class="section-head">${label(s, usual)}<h2>${twoTone(s.title)}</h2>${more}</div>`;
   const slug = (t) => plainTitle(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const html = sections.map((s, i) => {
     if (s.karine) return karine(s.karine);
@@ -243,7 +252,7 @@ export function renderPage(content, page, parts) {
       const from = inner.findIndex(x => x.review), to = inner.length - [...inner].reverse().findIndex(x => x.review);
       return `
     <section class="voices" id="reviews"><div class="container">
-      ${head(s.title, inner.slice(0, from).join(''))}
+      ${head(s, inner.slice(0, from).join(''), 'Voices')}
       <div class="page-voices page-voices--${cards.length}">${cards.map((x, n) => voiceCard(x.review, n, { clamp: false })).join('')}</div>
       ${to < inner.length ? `<div class="page-after">${inner.slice(to).join('')}</div>` : ''}
     </div></section>`;
@@ -253,7 +262,7 @@ export function renderPage(content, page, parts) {
       subs.forEach(q => faq.push({ q: q.title, a: toText(q.html.join('')) }));
       return `
     <section class="faq" id="questions"><div class="container">
-      ${head(s.title)}
+      ${head(s, '', 'Questions')}
       <div class="faq-list">${subs.map(q => faqItem(q.title, q.html.join(''))).join('')}</div>
     </div></section>`;
     }
@@ -262,7 +271,7 @@ export function renderPage(content, page, parts) {
       const at = inner.findIndex(x => !/^<p class="page-p"/.test(x)), cut = at < 0 ? inner.length : at;
       return `
     <section class="${s.style === 'dusk' ? 'page-dusk band--dusk' : 'supports'}" id="${slug(s.title)}"><div class="container">
-      ${head(s.title, inner.slice(0, cut).join(''))}
+      ${head(s, inner.slice(0, cut).join(''))}
       ${inner[cut] || ''}
       ${inner.length > cut + 1 ? `<div class="page-after">${inner.slice(cut + 1).join('')}</div>` : ''}
     </div></section>`;
@@ -274,7 +283,7 @@ export function renderPage(content, page, parts) {
       const lead = own && at >= 0 ? inner.slice(0, at) : inner.slice(0, 1), rest = own && at >= 0 ? inner.slice(at + 1) : inner.slice(1);
       return `
     <section class="cta-strip${form ? ' cta-strip--form' : ''}" id="next"><div class="container">
-      <h2>${twoTone(s.title)}</h2>
+      ${label(s)}<h2>${twoTone(s.title)}</h2>
       ${lead.join('')}
       ${own && at >= 0 ? inner[at] : `<div class="cta-strip-ctas">${closingButtons()}</div>`}
       ${rest.length ? `<div class="page-after">${rest.join('')}</div>` : ''}
@@ -288,7 +297,7 @@ export function renderPage(content, page, parts) {
     }
     return `
     <section class="page-section" id="${slug(s.title)}">${banner && `<div class="container">${banner}</div>`}<div class="container page-row">
-      <h2>${twoTone(s.title)}</h2>
+      <div class="page-head">${label(s)}<h2>${twoTone(s.title)}</h2></div>
       <div class="page-words">${inner.join('')}${subs.map(x => `<h3>${inline(x.title)}</h3>${x.html.join('')}`).join('')}</div>
     </div></section>`;
   }).join('');
@@ -313,7 +322,7 @@ export function renderPage(content, page, parts) {
     html.includes('id="reviews"') ? '<a href="#reviews">Read more reviews</a>' : '')) : '';
   const sample = !heroImage && meta.sample ? parts[meta.sample] || '' : '';
   const line = (key) => meta[key] ? attempt(`the ${key}`, () => fillText(content, meta[key])) : '';
-  const eyebrow = line('eyebrow'), lead = line('lead');
+  const eyebrow = line('eyebrow'), lead = line('lead'), where = meta.where ? attempt('the line under the prices', () => inline(meta.where)) : '';
   const opening = `
     <section class="page-hero${heroImage ? ' has-photo' : sample ? ' has-sample' : ''}"><div class="container page-hero-grid">
       <div class="page-hero-words">
@@ -322,11 +331,11 @@ export function renderPage(content, page, parts) {
         <h1${/ ~ /.test(meta.h1) ? ' class="is-set"' : ''}>${twoTone(meta.h1)}</h1>
         ${lead ? `<p class="page-lead">${em(lead)}</p>` : ''}
         ${prices || ''}
-        ${meta.where ? `<p class="page-where">${inline(meta.where)}</p>` : ''}
+        ${where ? `<p class="page-where">${where}</p>` : ''}
         <div class="hero-ctas">${button()}</div>
         ${said}
       </div>
-      ${heroImage ? photo(...heroImage, { eager: true }) : sample}
+      ${heroImage ? photo(...heroImage, { eager: true }).replace('page-photo--tall', meta.portrait === 'yes' ? 'page-photo--portrait' : 'page-photo--tall') : sample}
     </div></section>`;
 
   return { main: opening + html, faq };

@@ -33,11 +33,11 @@ const isHers = (text) => hers.includes(text) || hers.includes(JSON.stringify(tex
 const ALLOWED = [
   /^(index|404|privacy|terms|disclaimer)\.html$/, /^google[0-9a-f]+\.html$/, /^[0-9a-f]{32}\.txt$/, /^[a-z0-9-]+(\/[a-z0-9-]+)*\/index\.html$/,
   /^(analytics|script|legal|page|voucher-page|content|content\.client|sw)\.js$/, /^(render|vendor)\/[\w.-]+\.js$/,
-  /^(styles\.css|robots\.txt|sitemap\.xml|CNAME)$/, /^assets\/([\w-][\w.-]*\/)*[\w-][\w.-]*\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i,
+  /^(favicon\.(ico|svg)|icon-192\.png|apple-touch-icon\.png)$/, /^(styles\.css|robots\.txt|sitemap\.xml|CNAME)$/, /^assets\/([\w-][\w.-]*\/)*[\w-][\w.-]*\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i,
   /^assets\/uploads\/[^/]+\.(jpe?g|png|webp|avif|gif)$/i      // hers, whatever the file is called
 ];
 files.forEach(f => ok(ALLOWED.some(re => re.test(f)), `${f} should not be published`));
-['index.html', '404.html', 'content.js', 'script.js', 'legal.js', 'analytics.js', 'styles.css', 'sw.js', 'CNAME', 'robots.txt', 'sitemap.xml']
+['index.html', '404.html', 'content.js', 'script.js', 'legal.js', 'analytics.js', 'styles.css', 'sw.js', 'CNAME', 'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon.svg', 'icon-192.png', 'apple-touch-icon.png']
   .forEach(f => ok(files.includes(f), `${f} is missing`));
 
 // Reviews held back for want of a name live in our private notes, never in a published file.
@@ -77,6 +77,10 @@ const sourceOf = Object.fromEntries(inPages.map(([, t]) => [t.match(/^url: (.*)$
 const { bookingSessions } = await import(pathToFileURL(join(DIST, 'render/home.js')).href);
 const { safeHref } = await import(pathToFileURL(join(DIST, 'render/html.js')).href);
 const bookable = new Set(bookingSessions(content).flatMap(x => x.keys));
+
+// Two headings that ask the same thing: the same words, or nearly, whatever the case, commas and "a" or "the".
+const wordsOf = (t) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]+/g, '').split(' ').filter(w => w && !/^(a|an|the)$/.test(w)));
+const alike = (a, b) => { const x = wordsOf(a), y = wordsOf(b), both = [...x].filter(w => y.has(w)).length; return both > 0 && both / (x.size + y.size - both) >= 0.75; };
 
 const landing = (from, ref) => {
   const path = ref.replace(/[?#].*$/, '');
@@ -127,6 +131,16 @@ for (const f of pages) {
     if (hers.includes(m[0])) warn(`${f}: contains "${m[0]}", which is in her dashboard content`);
     else ok(false, `${f}: contains the marker "${m[0]}"`);
   }
+
+  // No heading repeats another. A heading of hers, or one on the pages she wrote, only warns.
+  const heads = [...h.matchAll(/<h[123]\b[^>]*>([\s\S]*?)<\/h[123]>/g)].map(m => squash(decode(m[1].replace(/<[^>]+>/g, '')))).filter(Boolean);
+  const built = addressOf(f).slice(ORIGIN.length - 1) in sourceOf;
+  heads.forEach((x, i) => heads.slice(0, i).filter(y => alike(x, y)).forEach(y =>
+    (built && !hersFlat.includes(x) && !hersFlat.includes(y) ? (m) => ok(false, m) : warn)(`${f}: two headings say the same thing: "${y}" and "${x}"`)));
+
+  // A search engine can only show an icon it can fetch as a file.
+  const icons = [...h.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]*)"/g)].map(m => m[1]);
+  ok(icons.length === 4 && icons.every(i => !i.startsWith('data:') && files.includes(landing(f, i))), `${f}: its icon links are not files that exist: ${icons.join(', ').slice(0, 90)}`);
 
   // Links and files.
   const refs = [...h.matchAll(/\s(href|src|poster|data-inclusion-video|data-poster)="([^"]*)"/g)].map(m => [m[1], decode(m[2])]);
