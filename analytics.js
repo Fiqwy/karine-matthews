@@ -29,7 +29,8 @@
         slug: SLUG,
         type: type,
         path: location.pathname,
-        ref: document.referrer
+        // Where they came from, without the ? and # parts, which can carry an ad click's id.
+        ref: String(document.referrer || '').split(/[?#]/)[0]
       });
       // sendBeacon of a JSON STRING is a "simple" (text/plain) request — no CORS
       // preflight, survives page unload. Preferred path.

@@ -1,7 +1,7 @@
 ---
 url: /online-psychic-readings/
 title: Online Psychic Readings Australia | Karine S. Matthews
-description: Psychic and mediumship readings by FaceTime, WhatsApp or Zoom with Gold Coast medium Karine S. Matthews. 30 minutes ${{content: services[readings].options[30 minutes].price}}, 60 minutes ${{content: services[readings].options[60 minutes].price}}.
+description: Psychic and mediumship readings by FaceTime, WhatsApp or Zoom with Gold Coast medium Karine S. Matthews. 30 minutes ${{content: services[readings].options[30].price}}, 60 minutes ${{content: services[readings].options[60].price}}.
 h1: Online psychic *and mediumship readings*
 crumb: Online readings
 nav: Online
@@ -27,12 +27,12 @@ We meet on a video call, just you and me. You choose FaceTime, WhatsApp or Zoom 
 <!-- image: assets/space/01-table.jpg | Karine's reading table with crystal spheres, tarot cards and tumbled stones -->
 
 ## How much is *an online reading?*
-An online reading is ${{content: services[readings].options[30 minutes].price}} for 30 minutes or ${{content: services[readings].options[60 minutes].price}} for 60 minutes. That is the same as a reading in person.
+An online reading is ${{content: services[readings].options[30].price}} for 30 minutes or ${{content: services[readings].options[60].price}} for 60 minutes. That is the same as a reading in person.
 
 | Session | Price |
 |---|---|
-| [{{content: services[readings].options[30 minutes].label}}](/?book=readings-30&format=online#book) | ${{content: services[readings].options[30 minutes].price}} {{content: booking.priceSuffix}} |
-| [{{content: services[readings].options[60 minutes].label}}](/?book=readings-60&format=online#book) | ${{content: services[readings].options[60 minutes].price}} {{content: booking.priceSuffix}} |
+| [{{content: services[readings].options[30].label}}](/?book=readings-30&format=online#book) | ${{content: services[readings].options[30].price}} {{content: booking.priceSuffix}} |
+| [{{content: services[readings].options[60].label}}](/?book=readings-60&format=online#book) | ${{content: services[readings].options[60].price}} {{content: booking.priceSuffix}} |
 
 {{content: booking.payment.online}}
 

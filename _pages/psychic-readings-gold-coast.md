@@ -1,7 +1,7 @@
 ---
 url: /psychic-readings-gold-coast/
 title: Psychic Readings Gold Coast | Prices | Karine S. Matthews
-description: One-on-one psychic, mediumship and tarot readings with Karine in Gilston, Gold Coast Hinterland. 30 minutes ${{content: services[readings].options[30 minutes].price}}, 60 minutes ${{content: services[readings].options[60 minutes].price}}. In person or online.
+description: One-on-one psychic, mediumship and tarot readings with Karine in Gilston, Gold Coast Hinterland. 30 minutes ${{content: services[readings].options[30].price}}, 60 minutes ${{content: services[readings].options[60].price}}. In person or online.
 h1: Psychic and mediumship readings *on the Gold Coast*
 crumb: Readings
 nav: Readings
@@ -16,12 +16,12 @@ book: readings-30
 service: readings
 ---
 ## What does a psychic reading *on the Gold Coast cost?*
-A psychic reading on the Gold Coast with me is ${{content: services[readings].options[30 minutes].price}} for 30 minutes or ${{content: services[readings].options[60 minutes].price}} for 60 minutes. It is always one-on-one. You can come to my space in Gilston or meet me online, and the price is the same either way.
+A psychic reading on the Gold Coast with me is ${{content: services[readings].options[30].price}} for 30 minutes or ${{content: services[readings].options[60].price}} for 60 minutes. It is always one-on-one. You can come to my space in Gilston or meet me online, and the price is the same either way.
 
 | Session | Price |
 |---|---|
-| [{{content: services[readings].options[30 minutes].label}}](/?book=readings-30#book) | ${{content: services[readings].options[30 minutes].price}} {{content: booking.priceSuffix}} |
-| [{{content: services[readings].options[60 minutes].label}}](/?book=readings-60#book) | ${{content: services[readings].options[60 minutes].price}} {{content: booking.priceSuffix}} |
+| [{{content: services[readings].options[30].label}}](/?book=readings-30#book) | ${{content: services[readings].options[30].price}} {{content: booking.priceSuffix}} |
+| [{{content: services[readings].options[60].label}}](/?book=readings-60#book) | ${{content: services[readings].options[60].price}} {{content: booking.priceSuffix}} |
 
 {{content: legal.docs.terms.sections[Prices].p.0}}
 

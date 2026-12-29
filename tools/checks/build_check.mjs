@@ -10,6 +10,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { lastChanged } from '../build/dates.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = resolve(process.argv[2] || join(ROOT, 'dist'));
@@ -39,6 +40,9 @@ files.forEach(f => ok(ALLOWED.some(re => re.test(f)), `${f} should not be publis
 ['index.html', '404.html', 'content.js', 'script.js', 'legal.js', 'analytics.js', 'styles.css', 'sw.js', 'CNAME', 'robots.txt', 'sitemap.xml']
   .forEach(f => ok(files.includes(f), `${f} is missing`));
 
+// Reviews held back for want of a name live in our private notes, never in a published file.
+files.filter(f => /\.(js|html|css|txt|xml)$/.test(f) && !f.startsWith('vendor/')).forEach(f => ok(!/heldBack/.test(read(f)), `${f}: mentions heldBack`));
+
 // ---- 2. Files that must arrive untouched ----
 const same = (f) => existsSync(join(DIST, f)) && readFileSync(join(DIST, f)).equals(readFileSync(join(ROOT, f)));
 ['content.client.js', 'CNAME', 'robots.txt', 'sw.js'].forEach(f => ok(same(f), `${f} is not byte for byte the source file`));
@@ -54,6 +58,9 @@ const { overrides } = await import(pathToFileURL(join(DIST, 'content.client.js')
 const hersFlat = squash((function flat(v) {
   return typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(flat).join(' \n ') : '';
 })(overrides));
+// And everything we typed. A rule about wording only fails on a line that is wholly ours.
+const oursFlat = squash(['content.js', 'index.html', 'render/home.js', 'render/legal.js', ...readdirSync(join(ROOT, '_pages'), { recursive: true }).filter(f => f.endsWith('.md')).map(f => `_pages/${f}`)]
+  .map(f => readFileSync(join(ROOT, f), 'utf8').replace(/\\n/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\\(['"])/g, '$1')).join(' '));
 const textOf = (html) => squash(decode(html.replace(/^[\s\S]*?<body/, '<body').replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ')
   .replace(/<\/?(a|strong|em)\b[^>]*>/g, '').replace(/<[^>]+>/g, ' ')));
 const one = (html, re) => { const m = [...html.matchAll(re)]; return m.length === 1 ? decode(m[0][1]) : null; };
@@ -68,6 +75,7 @@ const sourceOf = Object.fromEntries(inPages.map(([, t]) => [t.match(/^url: (.*)$
 
 // What a page may put in ?book=, straight from the form that reads it.
 const { bookingSessions } = await import(pathToFileURL(join(DIST, 'render/home.js')).href);
+const { safeHref } = await import(pathToFileURL(join(DIST, 'render/html.js')).href);
 const bookable = new Set(bookingSessions(content).flatMap(x => x.keys));
 
 const landing = (from, ref) => {
@@ -128,6 +136,8 @@ for (const f of pages) {
   refs.filter(([k, r]) => (k === 'src' || k === 'href') && /\.(js|css)(\?|$)/.test(r) && !/^https?:/.test(r))
     .forEach(([, r]) => ok(/\?v=[0-9a-f]{10}$/.test(r), `${f}: ${r} has no version`));
 
+  // Only addresses a page may use. Hers are cleaned by the build, so one here is our own mistake.
+  [...h.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map(m => decode(m[1])).forEach(r => ok(safeHref(r) !== null, `${f}: the link "${r.slice(0, 60)}" is not one a page may use`));
   // Every booking link names a session the form knows, and brings the form into view.
   refs.filter(([, r]) => r.includes('?book=')).forEach(([, r]) =>
     ok(/\?book=[^#&]*(&format=online)?#book$/.test(r) && bookable.has((r.match(/\?book=([^#&]*)/) || [])[1]), `${f}: ${r} is not a booking the form knows`));
@@ -152,7 +162,7 @@ for (const f of pages) {
   // it belongs under the list and under the review. Her own words can repeat, so those only warn.
   const lines = [...h.matchAll(/<(p|li)\b[^>]*>((?:(?!<\/?(?:p|li|ul|ol|div)\b)[\s\S])*)<\/\1>/g)]
     .map(m => squash(decode(m[2].replace(/<[^>]+>/g, '')))).filter(x => x.split(' ').length >= 8 && x !== squash(content.reikiSupports.note));
-  lines.filter((x, i) => lines.indexOf(x) !== i).forEach(x => (hersFlat.includes(x) ? warn : (m) => ok(false, m))(`${f}: says this twice: "${x.slice(0, 70)}"`));
+  lines.filter((x, i) => lines.indexOf(x) !== i).forEach(x => (oursFlat.includes(x) && !hersFlat.includes(x) ? (m) => ok(false, m) : warn)(`${f}: says this twice: "${x.slice(0, 70)}"`));
   // One label, one place, in the footer.
   const foot = [...h.slice(h.lastIndexOf('<footer')).matchAll(/<a\b[^>]*>([^<]*)<\/a>/g)].map(m => squash(decode(m[1])));
   foot.filter((x, i) => foot.indexOf(x) !== i).forEach(x => ok(false, `${f}: "${x}" is in the footer twice`));
@@ -180,7 +190,14 @@ for (const f of pages) {
     ok(business['@type'] === 'LocalBusiness', `${f}: no LocalBusiness`);
     const served = (business.areaServed || []).map(a => a.name);
     ok(DRIVES.every(d => served.includes(d.suburb) === (d.suburb !== 'Brisbane city')), `${f}: the suburbs served do not match render/drives.js`);
-    ok(h.includes(`href="tel:${business.telephone}"`), `${f}: the schema phone number is not on the page`);
+    if (!business.telephone) warn(`${f}: her phone link is not a phone number, so the schema has none`);
+    else ok(h.includes(`href="tel:${business.telephone}"`), `${f}: the schema phone number is not on the page`);
+    // A guide says when it was published and last changed, once it has been committed.
+    const article = nodes.find(n => n['@type'] === 'Article');
+    const file = inPages.find(([, t]) => t === sourceOf[addressOf(f).slice(ORIGIN.length - 1)]);
+    if (article && file && lastChanged([file[0]])) ok(/^\d{4}-\d\d-\d\dT/.test(article.datePublished) && /^\d{4}-\d\d-\d\dT/.test(article.dateModified) && article.datePublished <= article.dateModified, `${f}: the article has no dates, or they are the wrong way round`);
+    const who = nodes.find(n => n['@type'] === 'Person');
+    if (who && content.about.photo && content.about.bio) ok(who.image && who.description, `${f}: Karine's entry has no photo or description`);
     const reiki = nodes.find(n => n['@id'] === `${ORIGIN}#service-reiki`);
     if (reiki) {
       const areas = reiki.areaServed.map(a => a.name);
@@ -250,7 +267,7 @@ const real = new Set([
 content.faq.forEach(f => [...String(f.a ?? '').matchAll(/\$\s?(\d[\d,]*)/g)].map(m => Number(m[1].replace(/,/g, '')))
   .filter(n => !real.has(n)).forEach(n => warn(`FAQ "${f.q}" says $${n}, which is not a price anywhere else on the site`)));
 // The homepage description is typed by hand, so a price change can leave it behind.
-const lowest = Math.min(...content.services.flatMap(s => (s.options || []).map(o => o.price)));
+const lowest = Math.min(...content.services.flatMap(s => (s.options || []).map(o => Number(o.price))).filter(n => n > 0));
 const typed = (one(html['index.html'], /<meta name="description" content="([^"]*)">/g) || '').match(/from \$(\d+)/);
 if (typed && Number(typed[1]) !== lowest) warn(`The homepage description says from $${typed[1]}, but the lowest price is $${lowest}`);
 

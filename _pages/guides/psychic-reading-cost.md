@@ -16,7 +16,7 @@ close_link: Readings and prices | /psychic-readings-gold-coast/
 article: yes
 ---
 ## How much does a psychic reading *cost with me?*
-A psychic reading on the Gold Coast with me costs ${{content: services[readings].options[30 minutes].price}} for 30 minutes or ${{content: services[readings].options[60 minutes].price}} for 60 minutes. All my prices are in Australian dollars.
+A psychic reading on the Gold Coast with me costs ${{content: services[readings].options[30].price}} for 30 minutes or ${{content: services[readings].options[60].price}} for 60 minutes. All my prices are in Australian dollars.
 
 {{content: legal.docs.terms.sections[Prices].p.0}}
 

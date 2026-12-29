@@ -6,7 +6,7 @@
 // HTML when this runs and it only attaches behaviour (see render/dom.js).
 // ============================================================
 import { content } from './content.js';
-import { priceAUD } from './render/html.js';
+import { priceAUD, safeHref } from './render/html.js';
 import {
   homeOps, posterHtml, bookingSessions, FORMAT_HINT, photoIsSent
 } from './render/home.js';
@@ -787,7 +787,7 @@ function wireBooking() {
     // This used to be two lines: reveal a panel that said "Your message is on its way",
     // then set location.href to the sms: link. On a desktop the browser refuses that
     // link and does nothing at all, so the sentence was simply untrue and the enquiry
-    // did not exist anywhere. A woman in Canada booked that way on 2026-09-16 and
+    // did not exist anywhere. A visitor booked that way on 2026-09-16 and
     // Karine never heard from her. See content.booking.leadEndpoint for the full note.
     const btn = form.querySelector('button[type="submit"]');
     const btnLabel = btn ? btn.innerHTML : '';
@@ -1280,7 +1280,7 @@ function initOutcomePanel(photo) {
   const smsLink = (text) => `${(content.booking && content.booking.smsHref) || ''}?&body=${encodeURIComponent(text || '')}`;
 
   function setTextLink(label, message, primary) {
-    const can = !!(label && content.booking && content.booking.smsHref);
+    const can = !!(label && content.booking && content.booking.smsHref && safeHref(content.booking.smsHref) !== null);
     textLink.textContent = label || '';
     if (can) textLink.setAttribute('href', smsLink(message)); else textLink.removeAttribute('href');
     textLink.classList.toggle('btn-primary', !!primary);
@@ -1383,7 +1383,7 @@ function initOutcomePanel(photo) {
       if (needsHelp) {
         if (callEl) {
           callEl.textContent = fill(o.callLabel);
-          callEl.setAttribute('href', (content.booking && content.booking.phoneHref) || '');
+          callEl.setAttribute('href', safeHref((content.booking && content.booking.phoneHref) || '') || '');
         }
         if (copyBtn) copyBtn.textContent = o.copyButton || '';
         if (msgEl) msgEl.value = body || '';
@@ -1466,7 +1466,7 @@ function initOutcomePanel(photo) {
       if (!told) {
         if (callEl) {
           callEl.textContent = fill(o.callLabel);
-          callEl.setAttribute('href', (content.booking && content.booking.phoneHref) || '');
+          callEl.setAttribute('href', safeHref((content.booking && content.booking.phoneHref) || '') || '');
         }
         if (copyBtn) copyBtn.textContent = o.copyButton || '';
         if (msgEl) msgEl.value = body || '';

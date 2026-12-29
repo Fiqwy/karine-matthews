@@ -3,6 +3,8 @@
 // The only file in render/ that touches the page. Shared by script.js and legal.js.
 // ============================================================
 
+import { safeHref, safeLinks } from './html.js';
+
 // build.mjs stamps <html data-prerendered> on every page it writes. With the stamp the
 // words are already there and are never written again, only wired up. Without it (her
 // dashboard preview, plain local source) the templates run in the browser.
@@ -19,8 +21,11 @@ export function applyOps(ops) {
     if (!el) return;
     if (op.dropClass) el.classList.remove(op.dropClass);
     if (op.addClass) el.classList.add(op.addClass);
-    Object.entries(op.attrs || {}).forEach(([k, v]) => (v === null ? el.removeAttribute(k) : el.setAttribute(k, v)));
-    if (op.html !== undefined) el.innerHTML = op.html;
+    Object.entries(op.attrs || {}).forEach(([k, value]) => {
+      const v = k === 'href' ? safeHref(value) : value;
+      if (v === null) el.removeAttribute(k); else el.setAttribute(k, v);
+    });
+    if (op.html !== undefined) el.innerHTML = safeLinks(op.html);
   });
 }
 

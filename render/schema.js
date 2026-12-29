@@ -7,14 +7,15 @@
 // products until she confirms stock. Nothing that is not also on the page, or on /areas/.
 // ============================================================
 import { DRIVES } from './drives.js';
+import { answered, priced } from './home.js';
 
 const at = (content, hash) => ({ '@id': content.schema.url + hash });
 const businessRef = (content) => ({ '@type': 'LocalBusiness', ...at(content, '#business') });
-const sameAs = (content) => content.socials.map(s => s.url).filter(u => u && !/CONFIRM/.test(u));
+const sameAs = (content) => content.socials.map(s => s.url).filter(u => u && !/CONFIRM/.test(u) && /^https?:/i.test(u));
 
 // `offers` are the ids of the services described on the same page.
 function business(content, offers = []) {
-  const prices = content.services.flatMap(s => (s.options || []).map(o => o.price));
+  const prices = content.services.flatMap(s => (s.options || []).map(o => Number(o.price)).filter(priced));
   return {
     ...content.schema,
     ...at(content, '#business'),
@@ -23,7 +24,7 @@ function business(content, offers = []) {
     areaServed: content.schema.areaServed.concat(DRIVES.filter(d => d.suburb !== 'Brisbane city').map(d => (
       { '@type': 'Place', name: d.suburb, containedInPlace: { '@type': 'State', name: 'Queensland' } }))),
     // Hers to change in the dashboard, so it is read from there and never typed twice.
-    telephone: String(content.brand.phoneHref).replace(/^tel:/, ''),
+    ...(/^tel:/.test(content.brand.phoneHref) ? { telephone: String(content.brand.phoneHref).replace(/^tel:/, '') } : {}),
     ...(prices.length ? { priceRange: `$${Math.min(...prices)}-$${Math.max(...prices)} AUD` } : {}),
     ...(offers.length ? { makesOffer: offers.map(id => ({ '@type': 'Offer', itemOffered: { '@id': id } })) } : {}),
     sameAs: sameAs(content).concat(content.schema.sameAs || [])
@@ -42,12 +43,18 @@ function website(content) {
 }
 
 function person(content) {
+  const a = content.about;
+  // Her own words about her work: the paragraph after her hello. The photo is the one on the page.
+  const words = String(a.bio || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean);
+  const photo = String(a.photo || '');
   return {
     '@type': 'Person',
     ...at(content, '#karine'),
     name: content.brand.name,
     jobTitle: 'Psychic Medium and Reiki Healer',
     url: content.schema.url,
+    ...(words.length ? { description: words[1] || words[0] } : {}),
+    ...(photo ? { image: /^https?:/.test(photo) ? photo : content.schema.url + encodeURI(photo) } : {}),
     worksFor: businessRef(content),
     sameAs: sameAs(content)
   };
@@ -69,8 +76,8 @@ export function serviceNode(content, s) {
       ...(offered('in-person') ? [{ '@type': 'Place', name: b.servesInPerson }] : []),
       ...(offered('online') ? [{ '@type': 'Place', name: b.servesOnline }] : [])
     ],
-    ...(s.options && s.options.length ? {
-      offers: s.options.map(o => ({ '@type': 'Offer', name: o.label, price: o.price, priceCurrency: 'AUD' }))
+    ...((s.options || []).some(o => priced(o.price)) ? {
+      offers: s.options.filter(o => priced(o.price)).map(o => ({ '@type': 'Offer', name: o.label, price: o.price, priceCurrency: 'AUD' }))
     } : {})
   };
 }
@@ -81,7 +88,7 @@ export function faqNode(content, pageUrl, list) {
     '@type': 'FAQPage',
     '@id': `${pageUrl}#faq`,
     isPartOf: at(content, '#website'),
-    mainEntity: list.map(f => ({
+    mainEntity: answered(list).map(f => ({
       '@type': 'Question', name: f.q,
       acceptedAnswer: { '@type': 'Answer', text: f.a }
     }))

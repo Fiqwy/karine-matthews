@@ -51,7 +51,7 @@ You do not need a question at all. For anything to do with your health, the law 
 {{content: legal.docs.disclaimer.sections[Not a substitute for professional advice].p.0}}
 
 ## How long does *a psychic reading last?*
-My readings go for 30 minutes, which is ${{content: services[readings].options[30 minutes].price}}, or 60 minutes, which is ${{content: services[readings].options[60 minutes].price}}. You choose when you book. The shorter one suits a single question. The longer one gives you more time if you have a few. There is more in my guide to [what a reading costs](/guides/psychic-reading-cost/).
+My readings go for 30 minutes, which is ${{content: services[readings].options[30].price}}, or 60 minutes, which is ${{content: services[readings].options[60].price}}. You choose when you book. The shorter one suits a single question. The longer one gives you more time if you have a few. There is more in my guide to [what a reading costs](/guides/psychic-reading-cost/).
 
 ## What can a reading *not promise?*
 {{content: legal.docs.disclaimer.sections[No outcome is promised].p.0}}

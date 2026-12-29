@@ -116,8 +116,9 @@ const base = {
       imageAlt: "A tarot spread laid out on velvet on Karine's reading table",
       blurb: "Every reading is a heart-centred, intuitive experience designed to bring you clarity, guidance, and healing. Blending psychic intuition, mediumship, tarot, and the pendulum, I connect with your energy and Spirit to share the messages you most need to hear at this point in your journey. Whether you're seeking answers, reassurance, or direction, you'll receive honest guidance delivered with compassion and care.\n\nYou'll walk away feeling more empowered, with greater clarity, renewed confidence, a sense of peace, and a deeper understanding of the path ahead.",
       options: [
-        { label: "30 minutes", price: 90 },
-        { label: "60 minutes", price: 150 }
+        // `id` is how pages and booking links name an option, so its label can be reworded freely.
+        { id: "30", label: "30 minutes", price: 90 },
+        { id: "60", label: "60 minutes", price: 150 }
       ],
       cta: { label: "Book a reading", intro: "I'd like to book a reading." },
       // Developer-only: the quiet links to the pages about this session (built from _pages/).
@@ -135,7 +136,7 @@ const base = {
       imageAlt: "Karine's Reiki healing table set with a line of chakra stones",
       blurb: "My intuitive Reiki healing sessions are a gentle yet powerful way to restore balance to your mind, body, and spirit. Working with your energy and guided by intuition, I help clear energetic blockages, promote deep relaxation, and support your body's natural healing process.\n\nYou'll walk away feeling lighter, calmer, more balanced, energetically refreshed, and deeply reconnected to yourself.",
       options: [
-        { label: "60 minutes", price: 110 }
+        { id: "60", label: "60 minutes", price: 110 }
       ],
       supportsRef: "reiki-supports",     // links to the "what Reiki may support" section
       cta: { label: "Book Reiki healing", intro: "I'd like to book a Reiki healing session." },
@@ -459,7 +460,7 @@ const base = {
     //
     // ⚠️ ATTRIBUTION RULE (Nicholas's call, 2026-08-10): these reviewers are
     // real people who wrote on a Facebook page, not on this website. They are
-    // published as FIRST NAME + LAST INITIAL only ("Olivia Sutton" → "Olivia S.")
+    // published as FIRST NAME + LAST INITIAL only ("Jane S.")
     // so the quote stays honest and attributable without republishing anyone's
     // full name off-platform. Do NOT restore the full surnames.
     // The full names are in `_incoming/BRIEF-2026-08-10.md` if she ever gives
@@ -505,18 +506,7 @@ const base = {
     // renderEarlyProof(). It is NOT in `quotes`, so it never repeats in the rail and
     // it is not reachable from her content portal: removing it would hide a whole
     // section of the page. Private feedback, so it stays "A recent client".
-    featured: { quote: "Thank you so much for today. I was in shock and speechless, just content in knowing that my loved ones came through and that they are around me. It gave me so much more clarity. You are amazing at what you do!", name: "A recent client", service: "Mediumship reading" },
-    // ⚠️ HELD BACK, ON PURPOSE. RENDERED NOWHERE. This is the full verbatim Facebook
-    // review whose reviewer's name was cut off in Karine's screenshot. We will not
-    // invent a name for her, and we will not quietly file a named public review
-    // under "A recent client" as if it were anonymous. It lives outside `quotes`
-    // (the list her content portal can edit) so nothing she or her helper does can
-    // publish it by accident.
-    // ⏭️ Get the name from her, then add it to `quotes` as
-    // { quote, author: "First L.", source: "facebook" } and delete this entry.
-    heldBack: [
-      { quote: "I had such a beautiful experience and would highly recommend a reading.\n\nFrom the moment I arrived, I felt completely welcomed and comfortable. She took the time to really listen, never made me feel rushed, and went into so much detail throughout the reading.\n\nThere were several things she picked up that were incredibly accurate, including aspects of my health and where I'm currently at in my life, which genuinely surprised me. More than anything, the reading gave me clarity, reassurance, and confidence in the direction I'm heading.\n\nI left feeling lighter, more grounded, and with a renewed sense of purpose. Whether you're looking for guidance, reassurance, or are simply curious, I would absolutely recommend booking a reading. My partner also had a reading and it was his first one, he left with a very open mind and had a lot more clarity. Thank you again for such a thoughtful and meaningful experience. 💗", name: "CONFIRM — name not captured in the screenshot", source: "Publicly shared on her Facebook page" }
-    ]
+    featured: { quote: "Thank you so much for today. I was in shock and speechless, just content in knowing that my loved ones came through and that they are around me. It gave me so much more clarity. You are amazing at what you do!", name: "A recent client", service: "Mediumship reading" }
   },
 
   about: {
@@ -557,8 +547,7 @@ const base = {
   // ⭐ HER REAL SOCIALS (2026-08-06), each one resolved and confirmed hers.
   // Instagram and TikTok are both @karinesmatthews, matching the domain.
   // ⚠️ FACEBOOK IS DIFFERENT ON PURPOSE — do not "tidy" it to match the others.
-  // `facebook.com/karinesmatthews` is her PERSONAL profile (Karine Matthews,
-  // 682 friends, "Mum of 4"). Sending clients there takes them away from the
+  // `facebook.com/karinesmatthews` is her PERSONAL profile. Sending clients there takes them away from the
   // business page and its reviews. Her BUSINESS page vanity is
   // `reconnectwithkarinesmatthews`, verified 2026-08-11 to resolve with no
   // redirect to "Karine S Matthews · 4.2K followers · Psychic Medium".
@@ -636,11 +625,11 @@ const base = {
 
     // ⭐ THE DURABLE HALF OF THE BOOKING PATH (added 2026-09-16, after a lost enquiry).
     //
-    // A visitor in Canada filled in this form, was told her message was on its way, and
+    // A visitor filled in this form, was told her message was on its way, and
     // Karine never received it. Nothing had been sent: the browser refused to launch the
     // sms: link, which is what every desktop does and what plenty of overseas phones do.
     // Because the site had no server anywhere in the path, there was no record that the
-    // woman had ever been here, and her enquiry could not be recovered.
+    // visitor had ever been here, and the enquiry could not be recovered.
     //
     // So the booking now posts here FIRST and opens the messages app second.
     leadEndpoint: "https://donny.appliedintelligence.biz/api/webhook/site-lead",

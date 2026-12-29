@@ -2,8 +2,8 @@
 // {{tokens}} in a page file, looked up in the merged content at build time, so the page
 // always shows Karine's current words.
 //
-//   {{content: services[reiki].options[60 minutes].price}}   a value. [name] finds a list
-//                                                            entry by id, step, heading, label or title
+//   {{content: services[reiki].options[60].price}}           a value. [name] finds a list entry by its
+//                                                            id, step or heading, never by words she could change
 //   {{faq: What is Reiki like?}}                             the answer to one of her questions
 //   {{review: Karen P. | facebook}}                          one of the public reviews, whole
 //   {{quote: Karen P. | facebook | Her exact words. | note}}  part of one, set large. The words must be
@@ -24,7 +24,7 @@ import { driveLine, driveMost, driveRange, driveTime, drivesFor } from '../../re
 
 export class Missing extends Error {}
 
-const NAMES = ['id', 'step', 'h', 'label', 'title'];
+const NAMES = ['id', 'step', 'h'];
 
 export function lookup(content, path) {
   let node = content;
@@ -34,7 +34,8 @@ export function lookup(content, path) {
       ? (Array.isArray(node) ? node.find(x => x && NAMES.some(n => x[n] === m[2])) : undefined)
       : node[m[1]];
   }
-  if (node === undefined || node === null || node === '' || (Array.isArray(node) && !node.length)) throw new Missing(`{{content: ${path}}}`);
+  if (node === undefined || node === null || node === '' || (Array.isArray(node) && !node.length)
+    || (/\.(price|amount)$/.test(path) && !(Number(node) > 0))) throw new Missing(`{{content: ${path}}}`);
   return node;
 }
 
@@ -47,7 +48,7 @@ export function resolve(content, token) {
   if (drive) return { kind: 'content', value: drive(whole) };
   if (kind === 'drives') return { kind, value: drivesFor(whole) };
   if (kind === 'faq') {
-    const f = content.faq.find(x => x.q.trim() === arg.trim());
+    const f = content.faq.find(x => String(x.q || '').trim() === arg.trim());
     if (!f || !f.a) throw new Missing(`{{${token}}}`);
     return { kind: 'content', value: trim(f.a) };
   }

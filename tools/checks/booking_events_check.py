@@ -93,6 +93,13 @@ def main():
         page.evaluate("['pageview','call','sms','purchase',undefined].forEach(t=>window.siteCount(t))")
         c.ok([e['type'] for e in events(page)] == ['pageview'], 'siteCount took something other than book'); ctx.close()
 
+        # Where a visitor came from is sent without its ? and # parts, which can name them to an ad network.
+        for came_from, sent in (('https://l.facebook.com/l.php?fbclid=abc#x', 'https://l.facebook.com/l.php'), ('https://www.google.com/?fbclid=abc#x', 'https://www.google.com/'), (LIVE + '/?gclid=1', LIVE + '/'), (None, '')):
+            ctx, page, _ = visit(LIVE, CASES[0][1])
+            page.add_init_script("Object.defineProperty(document,'referrer',{get:()=>%s})" % json.dumps(came_from or ''))
+            page.goto(LIVE + '/areas/', wait_until='load'); page.wait_for_timeout(300)
+            got = events(page); c.ok([e['ref'] for e in got] == [sent], f'referrer {came_from}: sent {got}'); ctx.close()
+
         # On a local address: silent, even for a confirmed booking.
         ctx, page, tried = visit(base, CASES[0][1])
         page.evaluate(fill); page.evaluate(send); page.wait_for_selector('#bkHandoff:not([hidden])', timeout=14000); page.wait_for_timeout(300)

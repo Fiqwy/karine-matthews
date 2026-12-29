@@ -19,7 +19,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { content } from './content.js';
-import { esc } from './render/html.js';
+import { esc, safeLinks } from './render/html.js';
 import { jsonLd } from './render/schema.js';
 import { lastChanged } from './tools/build/dates.mjs';
 import { applyOps, byId, rebase, stripComments } from './tools/build/html.mjs';
@@ -30,6 +30,8 @@ const DIST = join(ROOT, 'dist');
 const ORIGIN = content.schema.url;                    // ends in a slash
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 const rootFiles = readdirSync(ROOT);
+
+const warn = (m) => console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'WARNING '}${m}`);
 
 function write(file, body) {
   mkdirSync(dirname(join(DIST, file)), { recursive: true });
@@ -51,6 +53,7 @@ const AS_IS = [
   // The IndexNow key (tools/build/indexnow.mjs).
   ...rootFiles.filter(f => /^[0-9a-f]{32}\.txt$/.test(f))
 ];
+const PHOTO = /\.(jpe?g|png|webp|avif|gif)$/i;
 const ASSET = /\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i;
 
 // ------------------------------------------------------------
@@ -125,6 +128,7 @@ function buildPage(page) {
   // A page from _pages/ keeps the homepage's <head> and brings its own body.
   if (page.body) html = html.replace(/<body[\s\S]*<\/body>/, () => page.body);
   html = applyOps(html, page.ops);
+  html = safeLinks(html, (href) => warn(`${page.file}: the link "${href.slice(0, 60)}" is not one a page may use. Its words stay, the link is gone.`));
 
   const ld = page.graph && jsonLd(page.graph);
   if (html.includes('id="ldSchema"')) html = applyOps(html, [{ id: 'ldSchema', html: ld }]);
@@ -176,6 +180,14 @@ cpSync(join(ROOT, 'assets'), join(DIST, 'assets'), {
   recursive: true,
   filter: (src) => {
     const name = basename(src);
+    // Her dashboard's photos go out whatever they are called. Two kinds cannot: a name that
+    // starts with a dot (the deploy leaves those behind) and a type browsers do not show.
+    if (basename(dirname(src)) === 'uploads') {
+      if (name === '.DS_Store') return false;
+      const good = PHOTO.test(name) && !name.startsWith('.');
+      if (!good) warn(`assets/uploads/${name} cannot be shown on a website, so it is not published. It needs to be a JPG, PNG, WebP, AVIF or GIF.`);
+      return good;
+    }
     return !/^[._]/.test(name) && (!/\.[^.]+$/.test(name) || ASSET.test(name));
   }
 });

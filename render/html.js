@@ -20,6 +20,25 @@ export const esc = (s) => String(s === undefined || s === null ? '' : s)
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
+// Where a link may go. Some addresses come from content, and escaping alone would let
+// "javascript:…" through as a perfectly tidy link. Browsers ignore spaces and control
+// characters in front of and inside a scheme, so they are taken out before looking.
+// Returns null when the address may not be used.
+export function safeHref(href) {
+  const h = String(href === undefined || href === null ? '' : href);
+  const scheme = h.replace(/[\u0000-\u0020\u007f-\u009f]+/g, '').match(/^([^/?#]*?):/);
+  return !scheme || /^(https?|mailto|tel|sms)$/i.test(scheme[1]) ? h : null;
+}
+// The same rule over finished markup: a link that may not be used loses its address and keeps
+// its words. Every page goes through it, in the browser (dom.js) and in build.mjs.
+export function safeLinks(html, onDrop) {
+  return html.replace(/<a\b([^>]*?)\shref="([^"]*)"/g, (all, before, href) => {
+    if (safeHref(href) !== null) return all;
+    if (onDrop) onDrop(href);
+    return `<a${before}`;
+  });
+}
+
 // The gold-foil accent lines are authored with a bare <em>. That one tag survives; nothing else does.
 export const em = (s) => esc(s).replace(/&lt;(\/?)em&gt;/g, '<$1em>');
 

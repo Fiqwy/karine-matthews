@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # full history: the sitemap dates come from it
+          persist-credentials: false   # nothing after this needs to talk to the repo
 
       - name: Build
         run: node build.mjs
@@ -49,9 +50,11 @@ jobs:
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
-        # Holds back only on a clear "legacy". If the question itself fails, deploy.
+        # Holds back only on a clear "legacy". If the question itself fails, deploy. On an error
+        # `gh` can print several lines, which would break this step, so only two answers count.
         run: |
-          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type || echo unknown)
+          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null) || type=unknown
+          case "$type" in legacy|workflow) ;; *) type=unknown ;; esac
           echo "type=$type" >> "$GITHUB_OUTPUT"
           if [ "$type" = legacy ]; then echo "::notice::Built and checked, not deployed. Pages still serves the branch."; fi
 

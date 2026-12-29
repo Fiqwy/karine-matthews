@@ -28,6 +28,7 @@ import { WHERE_I_AM, driveLine } from './drives.js';
 
 const show = (id, on) => ({ id, attrs: { hidden: on ? null : '' } });
 const ARROW = '<span class="arrow">→</span>';
+export const priced = (n) => Number(n) > 0;               // a blank price is never "$0"
 
 // The foil accent headings are written into an <h2 class="split">, but they fade in
 // as one line instead of word by word.
@@ -138,7 +139,7 @@ function serviceCard(c, o, s) {
   const priceRow = s.enquireOnly
     ? `<div class="svc-price svc-price-enquire">By enquiry</div>`
     : `<div class="svc-options">${s.options.map(op =>
-        `<span class="svc-opt"><span class="svc-opt-label">${esc(op.label)}</span><span class="svc-opt-price">${esc(priceAUD(c, op.price))}</span></span>`
+        `<span class="svc-opt"><span class="svc-opt-label">${esc(op.label)}</span><span class="svc-opt-price">${esc(priced(op.price) ? priceAUD(c, op.price) : 'Enquire')}</span></span>`
       ).join('')}</div>`;
   // Her real photo heads the card so the sessions section is not a wall of type.
   const media = s.image ? `
@@ -462,8 +463,7 @@ export function voiceCard(q, i, { clamp = true } = {}) {
 }
 
 // `quotes` is the ONE list of reviews shown in the rail (2026-12-08). The featured
-// reflection up top and the held-back review live in their own keys (`featured`,
-// `heldBack`), so neither can repeat here or be published from here.
+// reflection up top lives in its own key (`featured`), so it can never repeat here.
 // Belt and braces: an entry whose author is still a CONFIRM placeholder is skipped.
 // We will not invent an attribution, and we will not pass a named public review off
 // as anonymous.
@@ -590,7 +590,9 @@ export function faqItem(q, answer) {
     </details>
   `;
 }
-export const faqItems = (list) => list.map(f => faqItem(f.q, esc(f.a))).join('');
+// A question with no answer yet, or the other way round, is not shown.
+export const answered = (list) => (list || []).filter(f => f && String(f.q || '').trim() && String(f.a || '').trim());
+export const faqItems = (list) => answered(list).map(f => faqItem(f.q, esc(f.a))).join('');
 
 function cta(c) {
   const k = c.cta;
@@ -645,16 +647,22 @@ function whereIAm(c) {
 // Markup here; wireBooking() in script.js makes it work and sends it.
 // ============================================================
 // `keys` are the names another page can use in /?book=<name>#book: `<service id>-<minutes>`
-// for each option, and the service id alone for its first. Minutes rather than the price,
-// so a price change never breaks a link.
+// for each option, and the service id alone for its first. The number is the option's `id` in
+// content.js. An option without one falls back to the minutes in its label, then its place in
+// the list. `id` is the form's own value, and is made unique if two sessions share a price.
 export function bookingSessions(c) {
-  const out = [];
+  const out = [], taken = new Set();
+  const unique = (id) => {
+    let n = 1, name = id;
+    while (taken.has(name)) name = `${id}-${++n}`;
+    taken.add(name); return name;
+  };
   c.services.forEach(s => {
     const kind = s.id === 'reiki' ? 'Reiki healing' : (s.id === 'coaching' ? 'Mindset coaching' : 'Reading');
     if (s.options && s.options.length) {
       // `formats` is the one place that says where a service can happen.
       const inPersonOnly = !!s.formats && !s.formats.includes('online');
-      s.options.forEach((o, i) => out.push({ id: `${s.id}-${o.price}`, keys: [...(i === 0 ? [s.id] : []), `${s.id}-${parseInt(o.label, 10)}`], serviceId: s.id, title: kind, duration: o.label, price: o.price, inPersonOnly }));
+      s.options.forEach((o, i) => out.push({ id: unique(`${s.id}-${priced(o.price) ? o.price : `option-${i + 1}`}`), keys: [...(i === 0 ? [s.id] : []), `${s.id}-${o.id || parseInt(o.label, 10) || i + 1}`], serviceId: s.id, title: kind, duration: o.label, price: o.price, inPersonOnly }));
     } else {
       out.push({ id: s.id, keys: [s.id], serviceId: s.id, title: kind, duration: '', price: null, enquire: true, inPersonOnly: false });
     }

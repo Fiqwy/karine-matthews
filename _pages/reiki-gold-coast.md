@@ -1,7 +1,7 @@
 ---
 url: /reiki-gold-coast/
 title: Reiki Gold Coast | Karine S. Matthews, Gilston
-description: A 60-minute Reiki session with Karine in Gilston, Gold Coast Hinterland. ${{content: services[reiki].options[60 minutes].price}}, in person only. What to wear, what it feels like and how to book.
+description: A 60-minute Reiki session with Karine in Gilston, Gold Coast Hinterland. ${{content: services[reiki].options[60].price}}, in person only. What to wear, what it feels like and how to book.
 h1: Reiki healing on the Gold Coast, *in person in Gilston*
 crumb: Reiki
 nav: Reiki
@@ -15,12 +15,12 @@ book: reiki
 service: reiki
 ---
 ## Reiki on the Gold Coast *at a glance*
-Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[reiki].options[60 minutes].price}}. I only offer it in person, so you come to my space in Gilston.
+Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[reiki].options[60].price}}. I only offer it in person, so you come to my space in Gilston.
 
 | | |
 |---|---|
-| Length | {{content: services[reiki].options[60 minutes].label}} |
-| Price | ${{content: services[reiki].options[60 minutes].price}} {{content: booking.priceSuffix}} |
+| Length | {{content: services[reiki].options[60].label}} |
+| Price | ${{content: services[reiki].options[60].price}} {{content: booking.priceSuffix}} |
 | Where | {{content: services[reiki].modality}} |
 
 {{content: legal.docs.disclaimer.sections[Adults only].p.0}}

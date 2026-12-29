@@ -2,7 +2,7 @@
 url: /areas/
 title: Psychic & Reiki near Nerang, Mudgeeraba & Robina | Karine
 description: Psychic readings and Reiki in Gilston, Gold Coast Hinterland. See the drive from Nerang, Mudgeeraba, Robina, Southport and more, or book a reading online.
-h1: Psychic readings and Reiki in Gilston, a short drive *from Nerang and Mudgeeraba*
+h1: Psychic readings ~ and Reiki in ~ Gilston, a short ~ drive *from Nerang ~ and Mudgeeraba*
 crumb: Areas
 footer: The drive from your suburb
 order: 6
@@ -55,9 +55,9 @@ You can book a reading either way. Reiki is in person only.
 
 | Session | Price | Where |
 |---|---|---|
-| Reading, {{content: services[readings].options[30 minutes].label}} | ${{content: services[readings].options[30 minutes].price}} {{content: booking.priceSuffix}} | {{content: services[readings].modality}} |
-| Reading, {{content: services[readings].options[60 minutes].label}} | ${{content: services[readings].options[60 minutes].price}} {{content: booking.priceSuffix}} | {{content: services[readings].modality}} |
-| Reiki, {{content: services[reiki].options[60 minutes].label}} | ${{content: services[reiki].options[60 minutes].price}} {{content: booking.priceSuffix}} | {{content: services[reiki].modality}} |
+| Reading, {{content: services[readings].options[30].label}} | ${{content: services[readings].options[30].price}} {{content: booking.priceSuffix}} | {{content: services[readings].modality}} |
+| Reading, {{content: services[readings].options[60].label}} | ${{content: services[readings].options[60].price}} {{content: booking.priceSuffix}} | {{content: services[readings].modality}} |
+| Reiki, {{content: services[reiki].options[60].label}} | ${{content: services[reiki].options[60].price}} {{content: booking.priceSuffix}} | {{content: services[reiki].modality}} |
 
 There is more on my pages about [readings](/psychic-readings-gold-coast/) and [Reiki](/reiki-gold-coast/).
 

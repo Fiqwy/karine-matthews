@@ -7,7 +7,7 @@
 // Every word is escaped, hers and ours alike.
 //
 // *Stars* round part of the h1 or a ## heading set it in her gold italic. The words themselves
-// do not change. A line starting [NEEDS KARINE: is a question for her and is never printed.
+// do not change. ` ~ ` in an h1 states a line break. A line starting [NEEDS KARINE: is a question for her and is never printed.
 //
 // How a section looks follows from what is in it:
 //   holds {{review: …}}            review cards, the same card as the homepage
@@ -25,15 +25,18 @@ import { basename } from 'node:path';
 import { ABOUT_HREF, GLYPHS, esc, em, eyebrow as eyebrowHtml, paras, bookingSms, priceAUD, photo as picture } from '../../render/html.js';
 import { IMAGES } from '../../render/images.js';
 import { driveTime } from '../../render/drives.js';
-import { bookingSessions, faqItem, partyButton, reikiChips, voiceCard } from '../../render/home.js';
+import { bookingSessions, faqItem, partyButton, priced, reikiChips, voiceCard } from '../../render/home.js';
 import { TOKEN, Missing, fillText, resolve } from './tokens.mjs';
 
 const ARROW = '<span class="arrow">→</span>';
+const GONE = 'onerror="this.parentElement.remove()"';      // a photo that never arrived leaves no hole, as on the homepage
 const FROM = { google: 'Google', facebook: 'Facebook', instagram: 'Instagram' };
 
 // *part* of a heading becomes the gold italic half. plainTitle() is the same words without it.
-export const plainTitle = (s) => s.replace(/\*/g, '');
-const twoTone = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+// ` ~ ` in an h1 states a line break. Only for a long title that would otherwise pack into fewer
+// lines in the stand-in font and push the page down when the real one arrives.
+export const plainTitle = (s) => s.replace(/\*/g, '').replace(/ ~ /g, ' ');
+const twoTone = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/ ~ /g, ' <br>');
 
 const IMAGE = /^<!-- image: (.+?) \| (.+?)(?: \| (.+?))? -->$/;
 
@@ -116,11 +119,11 @@ export function renderPage(content, page, parts) {
   // ---- photos ----
   const photo = (from, alt, { eager, caption } = {}) => {
     const src = fillText(content, from);                     // {{content: about.photo}} follows her own choice of photo
-    const extra = `${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"`;
+    const extra = `${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" ${GONE}`;
     const tall = IMAGES[src] && IMAGES[src][1] > IMAGES[src][0];
     return `<figure class="page-photo${tall ? ' page-photo--tall' : ''}">${picture(src, alt, { sizes: `(max-width: 1024px) 92vw, ${eager ? 540 : 680}px`, prerender: true, extra })}${caption ? `<figcaption class="page-caption">${inline(caption)}</figcaption>` : ''}</figure>`;
   };
-  const wide = (src, alt) => `<figure class="page-wide">${picture(src, alt, { sizes: '(max-width: 1300px) 92vw, 1200px', prerender: true, extra: 'loading="lazy" decoding="async"' })}</figure>`;
+  const wide = (src, alt) => `<figure class="page-wide">${picture(src, alt, { sizes: '(max-width: 1300px) 92vw, 1200px', prerender: true, extra: `loading="lazy" decoding="async" ${GONE}` })}</figure>`;
 
   // ---- a client's words, set large ----
   const quote = (q, more = '') => `<figure class="page-quote"><blockquote>“${esc(q.words || q.quote)}”</blockquote><figcaption>${esc(q.author)}, ${q.note ? `${esc(q.note)}, ` : ''}on ${FROM[q.source] || 'her page'}${more}</figcaption></figure>`;
@@ -133,7 +136,7 @@ export function renderPage(content, page, parts) {
     const said = attempt('that quote', () => quote(resolve(content, token).value));
     return `
     <section class="about" id="karine"><div class="container"><div class="about-grid">
-      <div class="about-portrait">${picture(a.photo, `${a.name}, ${a.role}`, { sizes: '(max-width: 1024px) 108vw, 520px', prerender: true, extra: 'loading="lazy" decoding="async"' })}</div>
+      <div class="about-portrait">${picture(a.photo, `${a.name}, ${a.role}`, { sizes: '(max-width: 1024px) 108vw, 520px', prerender: true, extra: `loading="lazy" decoding="async" ${GONE}` })}</div>
       <div class="about-text">
         <p class="eyebrow">${eyebrowHtml('About Karine')}</p>
         <h2>The heart behind every <em>session.</em></h2>
@@ -212,6 +215,17 @@ export function renderPage(content, page, parts) {
     (s.subs.length ? s.subs[s.subs.length - 1] : s).blocks.push(b);
   }
   const render = (blocks) => blocks.map(b => attempt('that block', () => block(b), null)).filter(x => x !== null);
+  // Under a ### question the lines build on each other. When one of her answers is no longer
+  // there, whatever we wrote to follow it goes too; if it opened the answer, so does the question.
+  const renderAnswer = (blocks) => {
+    const out = [];
+    for (const b of blocks) {
+      const x = attempt('it and whatever follows it in that answer', () => block(b), null);
+      if (x === null) break;
+      out.push(x);
+    }
+    return out;
+  };
   const faq = [];
 
   const head = (title, more = '') => `<div class="section-head"><h2>${twoTone(title)}</h2>${more}</div>`;
@@ -220,7 +234,7 @@ export function renderPage(content, page, parts) {
     if (s.karine) return karine(s.karine);
     const closing = i === sections.length - 1 && meta.closing !== 'no';
     const inner = render(s.blocks);
-    const subs = s.subs.map(sub => ({ title: sub.title, html: render(sub.blocks) })).filter(sub => sub.html.length);
+    const subs = s.subs.map(sub => ({ title: sub.title, html: renderAnswer(sub.blocks) })).filter(sub => sub.html.length);
 
     if (s.blocks.some(b => /^\{\{review:/.test(b))) {
       const cards = inner.filter(x => x.review);
@@ -284,14 +298,16 @@ export function renderPage(content, page, parts) {
     `<span class="svc-opt"><span class="svc-opt-label">${esc(label)}</span><span class="svc-opt-price">${esc(priceAUD(content, price))}</span></span>`).join('')}</div>`;
   const prices = meta.prices && attempt('the price', () => {
     if (meta.prices === 'vouchers') {
-      const of = (kind) => (content.vouchers.options || []).filter(o => o.id.startsWith(kind)).map(o => o.amount);
+      const of = (kind) => (content.vouchers.options || []).filter(o => String(o.id).startsWith(kind) && priced(o.amount)).map(o => o.amount);
       const reading = of('reading'), reiki = of('reiki');
       if (!reading.length && !reiki.length) throw new Missing('voucher amounts');
       return chips([...(reading.length ? [['Readings from', Math.min(...reading)]] : []), ...(reiki.length ? [['Reiki', Math.min(...reiki)]] : [])]);
     }
     const s = content.services.find(x => x.id === meta.prices);
     if (!s || !(s.options || []).length) throw new Missing(`prices for ${meta.prices}`);
-    return chips(s.options.map(o => [o.label, o.price]));
+    const known = s.options.filter(o => priced(o.price));
+    if (!known.length) throw new Missing(`prices for ${meta.prices}`);
+    return chips(known.map(o => [o.label, o.price]));
   });
   const said = meta.quote ? attempt('the quote at the top', () => quote(resolve(content, meta.quote.replace(/^\{\{|\}\}$/g, '')).value,
     html.includes('id="reviews"') ? '<a href="#reviews">Read more reviews</a>' : '')) : '';
@@ -303,7 +319,7 @@ export function renderPage(content, page, parts) {
       <div class="page-hero-words">
         <nav class="crumbs" aria-label="Breadcrumb"><ol>${page.trail.map((t, i) => i === page.trail.length - 1 ? `<li aria-current="page">${esc(t.name)}</li>` : `<li><a href="./${esc(t.path)}">${esc(t.name)}</a></li>`).join('')}</ol></nav>
         ${eyebrow ? `<p class="eyebrow"><span class="dot"></span> ${esc(eyebrow)}</p>` : ''}
-        <h1>${twoTone(meta.h1)}</h1>
+        <h1${/ ~ /.test(meta.h1) ? ' class="is-set"' : ''}>${twoTone(meta.h1)}</h1>
         ${lead ? `<p class="page-lead">${em(lead)}</p>` : ''}
         ${prices || ''}
         ${meta.where ? `<p class="page-where">${inline(meta.where)}</p>` : ''}

@@ -21,7 +21,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const T = mkdtempSync(join(tmpdir(), 'karine-publish-'));
 cpSync(ROOT, T, { recursive: true, filter: (s) => !['.git', 'dist', 'node_modules'].includes(basename(s)) });
 mkdirSync(join(T, 'assets/uploads'), { recursive: true });
-['new-photo.jpg', 'My photo (1) café.JPG'].forEach(n => cpSync(join(T, 'assets/about/karine.jpg'), join(T, 'assets/uploads', n)));
+['new-photo.jpg', 'My photo (1) café.JPG', 'IMG 1234 (1).JPG', '_underscore.jpg', '.dotfile.jpg', 'from-an-iphone.heic'].forEach(n => cpSync(join(T, 'assets/about/karine.jpg'), join(T, 'assets/uploads', n)));
 
 const { overrides } = await import(pathToFileURL(join(ROOT, 'content.client.js')).href);
 const { content } = await import(pathToFileURL(join(ROOT, 'content.js')).href);
@@ -39,6 +39,8 @@ const everyText = (v, f) => Array.isArray(v) ? v.map(x => everyText(x, f)) : v &
   ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, everyText(x, f)])) : typeof v === 'string' ? f(v) : v;
 const faq = (o, q) => list(o, 'faq').find(x => x.q === q);
 const quotes = (o) => list(o, 'testimonials', 'quotes');
+const ODD = 'A|B *C* D) E] `F` **G** [H](I) {{J}}';
+const UNSAFE = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', '\tjava\nscript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:msgbox(1)'];
 const PRICES = { 90: 97, 150: 157, 110: 117 };
 
 const cases = [
@@ -56,8 +58,15 @@ const cases = [
     list(o, 'vouchers', 'options').forEach(x => { x.amount = PRICES[x.amount]; });
   }, { prices: true, warns: /says \$90/ }],
   ['a price in the thousands', (o) => { list(o, 'services').forEach(s => s.options.forEach(x => { x.price *= 1000; })); }],
-  ['a session length renamed', (o) => { list(o, 'services')[0].options[0].label = 'Half an hour'; }, { warns: /30 minutes/ }],
-  ['every session length renamed', (o) => { list(o, 'services').forEach(s => s.options.forEach((x, i) => { x.label = `Option ${'one two three'.split(' ')[i]}`; })); }],
+  // A length can be called anything: pages and booking links know it by its id.
+  ...['30 mins', 'Half an hour'].map(label => [`a session length renamed to "${label}"`, (o) => { list(o, 'services')[0].options[0].label = label; }, { on: 'psychic-readings-gold-coast', has: `book=readings-30#book">${label}<`, hasToo: '$90' }]),
+  ['every session length renamed, and no ids', (o) => { list(o, 'services').forEach(s => s.options.forEach((x, i) => { delete x.id; x.label = `Option ${'one two three'.split(' ')[i]}`; })); }, { warns: /options\[30\]/ }],
+  ['a session length removed', (o) => { list(o, 'services')[0].options.pop(); }, { warns: /options\[60\]/, on: 'psychic-readings-gold-coast', gone: '$150' }],
+  ['a price blanked', (o) => { list(o, 'services')[0].options[0].price = ''; }, { warns: /options\[30\]\.price/, on: 'psychic-readings-gold-coast', gone: '$0' }],
+  ['every price blanked', (o) => { list(o, 'services').forEach(s => s.options.forEach(x => { x.price = ''; })); }],
+  ['a voucher option removed', (o) => { o.vouchers = { ...(o.vouchers || {}), options: copy(content.vouchers.options).slice(1) }; }, { warns: /reading-30/ }],
+  ['every voucher option removed', (o) => { o.vouchers = { ...(o.vouchers || {}), options: [] }; }],
+  ['two lengths at one price', (o) => { const s = list(o, 'services')[0]; s.options[1].price = 90; s.options.push({ id: '90', label: '90 minutes', price: 90 }); }, { unique: true }],
   ['where a session happens reworded', (o) => { list(o, 'services').forEach(s => { s.modality = `Come and see me. ${s.id}`; }); }],
   ['her phone number changed', (o) => { o.brand = { ...(o.brand || {}), phone: '0411 222 333', phoneHref: 'tel:+61411222333' }; o.booking = { ...(o.booking || {}), phone: '0411 222 333', phoneHref: 'tel:+61411222333', smsHref: 'sms:+61411222333' }; }, { everywhere: '0411 222 333', nowhere: '0404 098 706' }],
   ['her suburb line changed', (o) => { o.brand = { ...(o.brand || {}), region: 'Nerang, about 10 minutes away', servesInPerson: 'Gilston and online', servesOnline: '' }; }],
@@ -71,10 +80,27 @@ const cases = [
   ['a page address typed as text', (o) => { faq(o, 'Where are you based?').a = 'See https://example.com/x?y=1#z or /nowhere/ and assets/gone.jpg'; }],
   ['our own marker words', (o) => { faq(o, 'Where are you based?').a = 'Please CONFIRM the DRAFT. These are the times I read.'; }],
   ['words that look like our rules', (o) => { list(o, 'faq').push({ q: 'Review', a: 'Product' }, { q: 'openingHours', a: 'streetAddress' }); quotes(o)[0].quote = 'These are the times I read. Nerang is 7 minutes by car.'; o.about.bio = 'Hello.\n\nThese are the times I read.'; }],
+  ['a question our page leans on, reworded', (o) => { faq(o, 'Can I come with a friend?').q = 'Can I bring a friend?'; }, { warns: /Can I come with a friend/, on: 'psychic-readings-gold-coast', gone: 'If you would like something for a group', goneToo: 'Can I bring a friend?' }],
+  ['page-format characters in labels and names', (o) => {
+    list(o, 'services').forEach(s => { s.name = `${s.name} ${ODD}`; s.modality = `${s.modality} ${ODD}`; s.options.forEach(x => { x.label = `${x.label} ${ODD}`; }); });
+    list(o, 'vouchers', 'options').forEach(x => { x.label = `${x.label} ${ODD}`; }); list(o, 'gatherings', 'items').forEach(x => { x.title = ODD; });
+    o.booking.priceSuffix = `AUD ${ODD}`; o.about.eyebrow = ODD; list(o, 'journey', 'steps').forEach(x => { x.title = ODD; });
+  }, { on: 'areas', shows: ODD }],
+  ...UNSAFE.map(bad => [`links to ${JSON.stringify(bad)}`, (o) => {
+    list(o, 'socials').forEach(x => { x.url = bad; }); o.testimonials.reviewCta = { ...copy(content.testimonials.reviewCta), href: bad };
+    list(o, 'shop', 'products')[0].checkoutUrl = bad; o.hero = { ...(o.hero || {}), primaryCta: { label: 'Book', href: bad }, secondaryCta: { label: 'Text', href: bad } };
+    o.vouchers = { ...(o.vouchers || {}), termsLink: { label: 'Terms', href: bad }, more: [{ label: 'More', href: bad }] };
+    o.brand = { ...(o.brand || {}), phoneHref: bad }; o.booking = { ...(o.booking || {}), phoneHref: bad, smsHref: bad };
+  }, { warns: /is not one a page may use/, on: 'about', shows: 'Instagram' }]),
+  ['questions with a side missing', (o) => { list(o, 'faq').unshift({ a: 'No question.' }, { q: 'No answer?' }, { q: '', a: '' }, {}); }, { nowhere: 'No answer?' }],
   ['half-filled list items', (o) => { list(o, 'faq').push({ q: 'Only a question?' }, { a: 'Only an answer.' }); quotes(o).push({ quote: 'No name.' }, { author: 'Jo B.' }); list(o, 'shop', 'products').push({ id: 'x', name: 'No price or photo' }); }],
   ['forty reviews and twenty-four products', (o) => { const q = quotes(o), p = list(o, 'shop', 'products'); for (let i = 0; q.length < 40; i++) q.push(copy(q[i])); for (let i = 0; p.length < 24; i++) p.push({ ...copy(p[i]), id: `extra-${i}` }); }],
   ['a photo she uploaded', (o) => { o.about.photo = 'assets/uploads/new-photo.jpg'; list(o, 'shop', 'products')[0].image = 'assets/uploads/new-photo.jpg'; list(o, 'gallery', 'items')[0].src = 'assets/uploads/new-photo.jpg'; }, { on: 'about', has: 'assets/uploads/new-photo.jpg' }],
   ['a photo with an awkward name', (o) => { o.about.photo = 'assets/uploads/My photo (1) café.JPG'; }, { on: 'about', has: 'My photo (1) café.JPG' }],
+  ['a photo called IMG 1234 (1).JPG', (o) => { o.about.photo = 'assets/uploads/IMG 1234 (1).JPG'; }, { on: 'about', has: 'IMG 1234 (1).JPG', file: 'assets/uploads/IMG 1234 (1).JPG' }],
+  ['a photo starting with an underscore', (o) => { o.about.photo = 'assets/uploads/_underscore.jpg'; }, { on: 'about', has: '_underscore.jpg', file: 'assets/uploads/_underscore.jpg' }],
+  ['a photo starting with a dot', (o) => { o.about.photo = 'assets/uploads/.dotfile.jpg'; }, { warns: /\.dotfile\.jpg cannot be shown/ }],
+  ['a photo straight from an iPhone (.heic)', (o) => { o.about.photo = 'assets/uploads/from-an-iphone.heic'; }, { warns: /from-an-iphone\.heic cannot be shown/ }],
   ['a photo that never arrived', (o) => { o.about.photo = 'assets/uploads/gone.jpg'; }, { warns: /gone\.jpg/ }],
   ['nothing overridden at all', () => ({})]
 ];
@@ -82,6 +108,7 @@ const cases = [
 const HEAD = "export const overrides = ";
 const pagesIn = (dir) => readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.html') && !/^google/.test(f));
 const plain = (h) => h.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const text = (h) => plain(h).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 let passed = 0, before = null; const failed = [];
 const ok = (good, m) => { if (good) passed++; else { failed.push(m); console.error(`FAIL ${m}`); } };
 
@@ -109,10 +136,22 @@ for (const [name, change, want = {}] of cases) {
     ok(blocks.every(b => !b[1].includes('<')), `${at}: a "<" could close the structured data`);
     const source = existsSync(join(T, '_pages')) && !/\{\{(faq|content|review|quote|karine|drive\S*|block|button|style): /.test(plain(h).replace(/\{\{faq: x\}\}/g, ''));
     ok(source, `${at}: a raw token is showing`);
+    for (const m of h.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)) ok(!/^[\u0000-\u0020]*(j\s*a\s*v\s*a\s*s|data|vbs)/i.test(m[1]), `${at}: links to ${m[1].slice(0, 40)}`);
+    // A table is still a table: every row as wide as the first, whatever is in the cells.
+    for (const [t] of h.matchAll(/<table\b[\s\S]*?<\/table>/g)) {
+      const widths = [...t.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(r => (r[1].match(/<t[hd]\b/g) || []).length);
+      ok(new Set(widths).size === 1, `${at}: a table has rows of different widths: ${widths}`);
+    }
   }
   if (want.warns) ok(want.warns.test(said) && /WARNING|::warning::/.test(said), `${name}: gave no warning`);
   if (want.gone) ok(!html[`${want.on}/index.html`].includes(want.gone), `${name}: "${want.gone}" is still on ${want.on}`);
+  if (want.goneToo) ok(!plain(html[`${want.on}/index.html`]).includes(want.goneToo) && !html[`${want.on}/index.html`].includes(`"name": "${want.goneToo}"`), `${name}: "${want.goneToo}" is still on ${want.on} or in its FAQ data`);
+  if (want.hasToo) ok(html[`${want.on}/index.html`].includes(want.hasToo), `${name}: "${want.hasToo}" is not on ${want.on}`);
+  if (want.shows) ok(text(html[`${want.on}/index.html`]).includes(want.shows), `${name}: "${want.shows}" does not show as typed on ${want.on}`);
+  if (want.file) ok(existsSync(join(T, 'dist', want.file)), `${name}: ${want.file} was not published`);
+  if (want.unique) { const ids = [...html['index.html'].matchAll(/name="session" value="([^"]*)"/g)].map(m => m[1]); ok(ids.length === 4 && new Set(ids).size === 4, `${name}: two sessions share an id: ${ids}`); }
   if (want.has) ok(html[`${want.on}/index.html`].includes(want.has), `${name}: "${want.has}" is not on ${want.on}`);
+  if (want.nowhere && !want.everywhere) for (const [f, h] of Object.entries(html)) ok(!plain(h).includes(want.nowhere), `${name}: ${f} shows "${want.nowhere}"`);
   if (want.everywhere) for (const [f, h] of Object.entries(html)) ok(plain(h).includes(want.everywhere) && !plain(h).includes(want.nowhere), `${name}: ${f} still has the old one`);
   if (want.prices) for (const [f, h] of Object.entries(html)) for (const [was, is] of Object.entries(PRICES)) {
     const had = new RegExp(`\\$${was}\\b`);

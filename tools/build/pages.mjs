@@ -45,7 +45,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SITE_PAGES, esc, legalKeys, priceAUD } from '../../render/html.js';
-import { homeOps, partySms } from '../../render/home.js';
+import { homeOps, partySms, priced } from '../../render/home.js';
 import { legalOps, siteFooter } from '../../render/legal.js';
 import { homeGraph, legalGraph, pageGraph } from '../../render/schema.js';
 import { applyOps, outer, stripComments } from './html.mjs';
@@ -149,13 +149,14 @@ export function sitePages(content, year) {
   // Parts lifted from the finished homepage, so there is only ever one copy of them.
   const orCall = `<a class="or-call" href="${esc(content.booking.phoneHref)}">or call <b>${esc(content.booking.phone)}</b></a>`;
   const v = content.vouchers;
-  const parts = (v && (v.options || []).length) ? {
+  const first = v && (v.options || []).find(o => priced(o.amount));
+  const parts = first ? {
     'voucher-form': `<div class="vouchers-grid">${outer(home, 'voucherPreview')}${outer(home, 'voucherForm').replace(/(id="voucherCta"[\s\S]*?<\/a>)/, (m) => m + orCall)}</div>`,
     // The same card with nothing filled in, only to be looked at. The live one sits by the form.
     'voucher-sample': `<div class="voucher-sample" aria-hidden="true"><div class="voucher-card">
         <span class="voucher-corner voucher-corner--tl"></span><span class="voucher-corner voucher-corner--br"></span>
         <p class="voucher-kicker">${esc(v.preview.kicker)}</p><p class="voucher-brand">${esc(content.brand.name)}</p>
-        <p class="voucher-amount">${esc(priceAUD(content, v.options[0].amount))}</p><p class="voucher-detail">${esc(v.options[0].label)}</p>
+        <p class="voucher-amount">${esc(priceAUD(content, first.amount))}</p><p class="voucher-detail">${esc(first.label)}</p>
         <div class="voucher-lines"><span class="voucher-line"><span class="voucher-line-label">${esc(v.preview.forLabel)}</span><span class="voucher-line-value is-blank">${esc(v.preview.forPlaceholder)}</span></span>
         <span class="voucher-line"><span class="voucher-line-label">${esc(v.preview.fromLabel)}</span><span class="voucher-line-value is-blank">${esc(v.preview.fromPlaceholder)}</span></span></div>
       </div></div>`

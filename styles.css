@@ -2037,6 +2037,7 @@ body::after {
   font-size: clamp(1.25rem, 2vw, 1.6rem); line-height: 1.35; color: var(--gold-ink);
   max-width: 15.008em; margin-top: 0.9rem; text-wrap: balance;
 }
+.page-hero h1.is-set { white-space: nowrap; }
 .page-lead em { font-style: inherit; }
 .page-hero .svc-options { margin-top: 1.3rem; }
 .page-hero .hero-ctas { margin-top: 1.4rem; }

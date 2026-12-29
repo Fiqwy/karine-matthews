@@ -53,7 +53,7 @@ def main():
     c = Checks()
     pages = {}
     for f in glob.glob(os.path.join(ROOT, '_pages', '**', '*.md'), recursive=True):
-        t = open(f, encoding='utf-8').read(); pages[re.search(r'^url: (.*)$', t, re.M)[1]] = re.search(r'^h1: (.*)$', t, re.M)[1].replace('*', '')
+        t = open(f, encoding='utf-8').read(); pages[re.search(r'^url: (.*)$', t, re.M)[1]] = re.search(r'^h1: (.*)$', t, re.M)[1].replace('*', '').replace(' ~ ', ' ')
 
     with sync_playwright() as p:
         browser = getattr(p, a.browser).launch(headless=True)
