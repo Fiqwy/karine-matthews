@@ -76,6 +76,9 @@ const base = {
   },
 
   intro: {
+    // ⚠️ DRAFT 2026-12-29: needs Karine's own read and yes. Ours, not hers: one plain line that
+    // says who and where, shown above her words. Developer-only, not in her dashboard.
+    who: "I am Karine, a psychic medium and Reiki healer in Gilston, on the Gold Coast.",
     eyebrow: "Why you're here",
     lead: "Welcome, Beautiful Souls.",
     // ⭐ KARINE'S OWN "WHY YOU'RE HERE" COPY, verbatim (2026-08-10). This
@@ -115,7 +118,12 @@ const base = {
         { label: "30 minutes", price: 90 },
         { label: "60 minutes", price: 150 }
       ],
-      cta: { label: "Book a reading", intro: "I'd like to book a reading." }
+      cta: { label: "Book a reading", intro: "I'd like to book a reading." },
+      // Developer-only: the quiet links to the pages about this session (built from _pages/).
+      more: [
+        { label: "More about readings and prices", href: "./psychic-readings-gold-coast/" },
+        { label: "More about online readings", href: "./online-psychic-readings/" }
+      ]
     },
     {
       id: "reiki",
@@ -129,7 +137,8 @@ const base = {
         { label: "60 minutes", price: 110 }
       ],
       supportsRef: "reiki-supports",     // links to the "what Reiki may support" section
-      cta: { label: "Book Reiki healing", intro: "I'd like to book a Reiki healing session." }
+      cta: { label: "Book Reiki healing", intro: "I'd like to book a Reiki healing session." },
+      more: [{ label: "More about Reiki in Gilston", href: "./reiki-gold-coast/" }]
     },
   ],
 
@@ -195,6 +204,7 @@ const base = {
   },
 
   journey: {
+    more: [{ label: "More about your first reading", href: "./guides/your-first-reading/" }],
     eyebrow: "The session journey",
     emotional: "From the first message to the last breath, <em>you are held.</em>",
     // ⭐ KARINE'S OWN "HOW IT WORKS" COPY, verbatim (2026-08-05). Do not reword.
@@ -285,6 +295,7 @@ const base = {
   // The eyebrow, the emotional foil line, the "Psychic Expos" panel title and
   // the CTA wording are OURS, not hers — confirm with her.
   gatherings: {
+    more: [{ label: "More about psychic parties", href: "./psychic-parties-gold-coast/" }],
     eyebrow: "Groups & gatherings",
     emotional: "Gather your people. <em>Let the guidance find them too.</em>",
     items: [
@@ -362,6 +373,7 @@ const base = {
   // ⏭️ CONFIRM with Karine: whether she wants a printable voucher PDF or just a
   //    message she forwards.
   vouchers: {
+    more: [{ label: "More about gift vouchers", href: "./gift-vouchers/" }],
     eyebrow: "Gift vouchers",
     emotional: "Give someone the answer they have been carrying. <em>A session, when they are ready for it.</em>",
     note: "A gift voucher can be put toward any session with me. Choose the session you'd like to gift, or any amount you like, and text me. I'll confirm the details and send the voucher through to you.",
@@ -603,6 +615,17 @@ const base = {
     emotional: "Your soul has been waiting. <em>Let's begin.</em>",
     // ⭐ KARINE'S OWN CLOSING COPY, verbatim (2026-08-04).
     body: "Every reading and healing session is held with intention, compassion, and presence. I only take a limited number of bookings so each person receives the time and energy they deserve. If you're feeling called to connect, trust that nudge. Reach out today, and we'll find the perfect time for your session. Join me in person in Gilston or online from wherever you are."
+  },
+
+  // Where she is, for people deciding whether it is too far. Shown beside the booking form
+  // and on the Reiki page. ⚠️ Suburb only, never the street address. Drive times are suburb
+  // to suburb, from Google Maps on 29 Dec 2026, rounded on purpose.
+  // ⚠️ DRAFT 2026-12-29: needs Karine's own read and yes.
+  whereIAm: {
+    title: "Where I am",
+    intro: "I see people in Gilston, in the Gold Coast Hinterland.",
+    drive: "From Nerang it is under 10 minutes by car. From Mudgeeraba it is about 15 minutes. Allow about 10 minutes from Worongary, and about 20 minutes from Robina.",
+    far: "If that's too far to drive, we can do your reading by video. For Reiki, you do need to come to me."
   },
 
   booking: {

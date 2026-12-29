@@ -30,7 +30,7 @@ const isHers = (text) => hers.includes(text) || hers.includes(JSON.stringify(tex
 // ---- 1. Only what is meant to be public ----
 const ALLOWED = [
   /^(index|404|privacy|terms|disclaimer)\.html$/, /^google[0-9a-f]+\.html$/, /^[a-z0-9-]+(\/[a-z0-9-]+)*\/index\.html$/,
-  /^(analytics|script|legal|content|content\.client|sw)\.js$/, /^(render|vendor)\/[\w.-]+\.js$/,
+  /^(analytics|script|legal|page|voucher-page|content|content\.client|sw)\.js$/, /^(render|vendor)\/[\w.-]+\.js$/,
   /^(styles\.css|robots\.txt|sitemap\.xml|CNAME)$/, /^assets\/([\w-][\w.-]*\/)*[\w-][\w.-]*\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i
 ];
 files.forEach(f => ok(ALLOWED.some(re => re.test(f)), `${f} should not be published`));
@@ -47,7 +47,8 @@ proof.forEach(f => ok(same(f), `${f} (Search Console verification) is missing or
 // ---- 3. Every page ----
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
-const textOf = (html) => squash(decode(html.replace(/^[\s\S]*?<body/, '<body').replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ')));
+const textOf = (html) => squash(decode(html.replace(/^[\s\S]*?<body/, '<body').replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ')
+  .replace(/<\/?(a|strong|em)\b[^>]*>/g, '').replace(/<[^>]+>/g, ' ')));
 const one = (html, re) => { const m = [...html.matchAll(re)]; return m.length === 1 ? decode(m[0][1]) : null; };
 const ORIGIN = content.schema.url;
 const pages = files.filter(f => f.endsWith('.html') && !/^google/.test(f));
@@ -55,12 +56,20 @@ const html = Object.fromEntries(pages.map(f => [f, read(f)]));
 const addressOf = (f) => ORIGIN + f.replace(/(^|\/)index\.html$/, '$1');
 const ids = Object.fromEntries(pages.map(f => [f, [...html[f].matchAll(/\sid="([^"]*)"/g)].map(m => m[1])]));
 const seen = { title: new Map(), description: new Map() };
-const TOO_LONG_FOR_NOW = ['index.html'];   // keeps today's wording until the approved new title goes in
 
-const checkFile = (from, ref, what) => {
-  const [path, hash] = ref.replace(/\?[^#]*/, '').split('#');
+// What a page may put in ?book=, straight from the form that reads it.
+const { bookingSessions } = await import(pathToFileURL(join(DIST, 'render/home.js')).href);
+const bookable = new Set(bookingSessions(content).flatMap(x => x.keys));
+
+const landing = (from, ref) => {
+  const path = ref.replace(/[?#].*$/, '');
   let target = path === '' ? from : posix.normalize(path.startsWith('/') ? path.slice(1) : posix.join(posix.dirname(from), path));
   if (/^(\.\/?)?$|\/$/.test(target)) target = posix.join(target, 'index.html');
+  return target;
+};
+const checkFile = (from, ref, what) => {
+  const [path, hash] = ref.replace(/\?[^#]*/, '').split('#');
+  const target = landing(from, ref);
   const found = files.includes(target);
   if (!found && isHers(path)) return warn(`${from}: ${what} "${ref}" is not there. It comes from her dashboard.`);
   ok(found, `${from}: ${what} "${ref}" leads nowhere`);
@@ -84,8 +93,7 @@ for (const f of pages) {
     if (!value) continue;
     ok(!seen[kind].has(value), `${f}: same ${kind} as ${seen[kind].get(value)}`);
     seen[kind].set(value, f);
-    if (value.length > max && TOO_LONG_FOR_NOW.includes(f)) warn(`${f}: ${kind} is ${value.length} characters, over ${max}`);
-    else ok(value.length <= max, `${f}: ${kind} is ${value.length} characters, over ${max}`);
+    ok(value.length <= max, `${f}: ${kind} is ${value.length} characters, over ${max}`);
   }
   if (indexable) {
     ok(one(h, /<link rel="canonical" href="([^"]*)">/g) === addressOf(f), `${f}: canonical is not its own address`);
@@ -108,6 +116,15 @@ for (const f of pages) {
   refs.filter(([k, r]) => (k === 'src' || k === 'href') && /\.(js|css)(\?|$)/.test(r) && !/^https?:/.test(r))
     .forEach(([, r]) => ok(/\?v=[0-9a-f]{10}$/.test(r), `${f}: ${r} has no version`));
 
+  // Every booking link names a session the form knows, and brings the form into view.
+  refs.filter(([, r]) => r.includes('?book=')).forEach(([, r]) =>
+    ok(/#book$/.test(r) && bookable.has((r.match(/\?book=([^#&]*)/) || [])[1]), `${f}: ${r} is not a booking the form knows`));
+  // Every page can be reached from every other one by a plain link.
+  if (indexable) pages.filter(o => o !== '404.html' && o !== f).forEach(o =>
+    ok(refs.some(([k, r]) => k === 'href' && !r.includes(':') && landing(f, r) === o), `${f}: no plain link to ${o}`));
+  [...h.matchAll(/<img\b[^>]*>/g)].map(m => m[0]).filter(i => !i.includes('bkPhotoThumb'))
+    .forEach(i => { if (!/\salt="[^"]+"/.test(i)) warn(`${f}: a photo has no description: ${i.slice(0, 80)}`); });
+
   // Structured data.
   const blocks = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   ok(blocks.length === (indexable ? 1 : 0), `${f}: ${blocks.length} JSON-LD blocks`);
@@ -128,7 +145,16 @@ for (const f of pages) {
       const areas = reiki.areaServed.map(a => a.name);
       ok(areas.length === 1 && areas[0] === content.brand.servesInPerson, `${f}: Reiki is marked somewhere other than in person`);
     }
-    nodes.filter(n => n['@type'] === 'Service').flatMap(n => n.offers || [])
+    const services = nodes.filter(n => n['@type'] === 'Service');
+    if (f.endsWith('/index.html')) {
+      const crumbs = nodes.find(n => n['@type'] === 'BreadcrumbList');
+      ok(crumbs && crumbs.itemListElement.at(-1).item === addressOf(f) && crumbs.itemListElement.every(i => text.includes(i.name)), `${f}: breadcrumb schema does not match the page`);
+      services.forEach(n => ok(text.includes(squash(n.name)) && text.includes(squash(n.description)), `${f}: the schema describes ${n.name} in words that are not on the page`));
+    }
+    const online = nodes.find(n => n['@id'] === `${ORIGIN}#service-readings-online`);
+    if (online) ok(online.areaServed.length === 1 && online.areaServed[0].name === content.brand.servesOnline, `${f}: the online service is marked in person`);
+    services.forEach(n => ok(JSON.stringify(business.makesOffer || []).includes(`"${n['@id']}"`), `${f}: the business does not offer ${n.name}`));
+    services.flatMap(n => n.offers || [])
       .forEach(o => ok(text.includes(`$${o.price}`), `${f}: schema price $${o.price} is not on the page`));
     nodes.filter(n => n['@type'] === 'FAQPage').flatMap(n => n.mainEntity).forEach(q =>
       ok(text.includes(squash(q.name)) && text.includes(squash(q.acceptedAnswer.text)), `${f}: schema question not on the page: ${q.name}`));
@@ -159,6 +185,10 @@ const real = new Set([
 ].map(Number));
 content.faq.forEach(f => [...f.a.matchAll(/\$\s?(\d[\d,]*)/g)].map(m => Number(m[1].replace(/,/g, '')))
   .filter(n => !real.has(n)).forEach(n => warn(`FAQ "${f.q}" says $${n}, which is not a price anywhere else on the site`)));
+// The homepage description is typed by hand, so a price change can leave it behind.
+const lowest = Math.min(...content.services.flatMap(s => (s.options || []).map(o => o.price)));
+const typed = (one(html['index.html'], /<meta name="description" content="([^"]*)">/g) || '').match(/from \$(\d+)/);
+if (typed && Number(typed[1]) !== lowest) warn(`The homepage description says from $${typed[1]}, but the lowest price is $${lowest}`);
 
 failed.forEach(f => console.error(`${process.env.GITHUB_ACTIONS ? '::error::' : 'FAIL '}${f}`));
 console.log(`dist: ${pages.length} pages, ${files.length} files, ${passed} passed, ${failed.length} failed`);

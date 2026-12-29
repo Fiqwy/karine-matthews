@@ -1,0 +1,59 @@
+// ============================================================
+// {{tokens}} in a page file, looked up in the merged content at build time, so the page
+// always shows Karine's current words.
+//
+//   {{content: services[reiki].options[60 minutes].price}}   a value. [name] finds a list
+//                                                            entry by id, step, heading, label or title
+//   {{faq: What is Reiki like?}}                             the answer to one of her questions
+//   {{review: Leisa O. | google}}                            one of the public reviews
+//
+// ⚠️ She can rename a question or take a review down in her dashboard. A token that finds
+// nothing throws Missing, which the renderer catches: that block is left out and the build
+// warns. It must never fail the build, because that would block her own publish.
+// ============================================================
+import { publicQuotes } from '../../render/home.js';
+
+export class Missing extends Error {}
+
+const NAMES = ['id', 'step', 'h', 'label', 'title'];
+
+export function lookup(content, path) {
+  let node = content;
+  for (const m of path.matchAll(/([\w-]+)|\[([^\]]+)\]/g)) {
+    if (node === undefined || node === null) break;
+    node = m[2] !== undefined
+      ? (Array.isArray(node) ? node.find(x => x && NAMES.some(n => x[n] === m[2])) : undefined)
+      : node[m[1]];
+  }
+  if (node === undefined || node === null || node === '' || (Array.isArray(node) && !node.length)) throw new Missing(`{{content: ${path}}}`);
+  return node;
+}
+
+export function resolve(content, token) {
+  const [, kind, arg] = token.match(/^(\w+):\s*(.*)$/s) || [];
+  if (kind === 'content') return { kind, value: fill(content, lookup(content, arg.trim())) };
+  if (kind === 'faq') {
+    const f = content.faq.find(x => x.q.trim() === arg.trim());
+    if (!f || !f.a) throw new Missing(`{{${token}}}`);
+    return { kind: 'content', value: f.a };
+  }
+  if (kind === 'review') {
+    const [author, source] = arg.split('|').map(s => s.trim());
+    const q = publicQuotes(content).find(x => x.author === author && x.source === source);
+    if (!q) throw new Missing(`{{${token}}}`);
+    return { kind, value: q };
+  }
+  if (kind === 'button' || kind === 'block') return { kind, value: arg.trim() };
+  throw new Error(`Unknown token {{${token}}}`);        // a typing mistake of ours, so do stop
+}
+
+// {phone} inside her legal wording, as on the legal pages.
+const fill = (content, v) => typeof v === 'string' ? v.replace(/\{phone\}/g, () => content.brand.phone) : v;
+
+export const TOKEN = /\{\{(.+?)\}\}/;
+// Tokens inside a plain line (title, description, a table cell's link).
+export const fillText = (content, s) => s.replace(new RegExp(TOKEN, 'g'), (_, t) => {
+  const { kind, value } = resolve(content, t);
+  if (kind !== 'content' || typeof value === 'object') throw new Error(`{{${t}}} cannot sit inside a line of text`);
+  return String(value);
+});

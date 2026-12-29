@@ -1,114 +1,157 @@
 // ============================================================
 // THE PAGES THIS SITE HAS
 // ------------------------------------------------------------
-// One entry per page. build.mjs, sitemap.xml and build_check.mjs all read this list.
+// The homepage and the legal pages are described here. Every other page is one file in
+// _pages/, found by itself.
 //
-//   file      where it goes in dist ('reiki-gold-coast/index.html' for a folder address)
-//   path      its public address after the domain ('' is the homepage)
-//   index     false keeps it out of the sitemap and tells search engines to skip it
-//   sources   the files whose last commit is this page's "last changed" date
-//   scaffold  the HTML file the words are written into
-//   entry     the module the page runs, so the browser can fetch its parts early
-//   head      title and description (missing ones come from the scaffold)
-//   ops       what to write into the scaffold, from render/
-//   graph     its structured data
-//   root      '../' for a page one folder deep, '/' for 404.html. Leave it out at the top level
+// ADDING A PAGE: add one file to _pages/. Nothing else. Its menus, footer entry, address,
+// sitemap line, structured data and checks all follow from its front matter:
 //
-// ADDING A LANDING PAGE
-//  • Give it one file in pages/ exporting a function (content, year) => entry, and add it
-//    to sitePages(). Everything else (versions, preloads, canonical, sitemap, checks) follows.
-//  • Write every path as if from the top level: 'assets/…', 'terms.html', './#book'.
-//    `root: '../'` then re-points all of them in one pass, the shared parts included.
-//  • Header and footer: slimHeader() and siteFooter() in render/legal.js. The homepage's own
-//    header can be lifted from the finished homepage with outer(html, 'nav') in html.mjs, once
-//    its "#services" links are turned into "./#services".
-//  • Booking form: there is one, on the homepage. Link to './?book=reiki#book'.
-//  • serviceNode() and faqNode() in render/schema.js take the page's own services and questions.
-//  • faqItems(), voiceCard() and panelHtml() in render/home.js are the same cards the homepage
-//    uses, all escaped. publicQuotes() is the list a {{review: Author | source}} looks in, so
-//    the held-back review can never be found by one.
-//  • A {{token}} that finds nothing must fall back or warn, not throw, when it reads something
-//    Karine can edit or remove (faq, testimonials, journey, shop). Otherwise renaming a question
-//    in her dashboard would block her own publish.
+//   url          '/reiki-gold-coast/'. Any depth.
+//   title        up to 60 characters        description  up to 160
+//   h1           the heading                crumb        its name in the breadcrumb
+//   nav          its name in the header menu (leave out to keep it off the menu)
+//   footer       its name in the footer list of all pages and the phone menu
+//   order        its place in both
+//   eyebrow, lead, prices    the small line, the gold line and the price chips at the top
+//   book         a booking the homepage form knows: readings-30, readings-60, reiki …
+//   button       instead of book: 'party', or 'Label | /address/'
+//   service      for the structured data: readings, reiki, online or parties
+//   article      yes for a guide            script   one more module the page needs
+//   index        no keeps it out of search  closing  no when the last section is an ordinary one
+//
+// The words are explained in page.mjs, the {{tokens}} in tokens.mjs.
+// ⚠️ The folder starts with an underscore on purpose: GitHub's branch hosting would try to
+// turn anything with front matter into a page of its own.
+//
+// What build.mjs gets for each page:
+//   file, path   where it goes in dist, and its address after the domain
+//   root         '../' for each folder deep, '/' for 404.html, nothing at the top level
+//   index        false keeps it out of the sitemap and tells search engines to skip it
+//   sources      the files whose last commit is this page's "last changed" date
+//   scaffold     the HTML file it starts from, and `body` when it brings its own
+//   ops          what to write into it, from render/         holds  an id it must end up with
+//   entry        the modules it runs, so the browser can fetch their parts early
+//   head, graph  its title and description, and its structured data
 // ============================================================
-import { esc, legalKeys } from '../../render/html.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { SITE_PAGES, esc, legalKeys } from '../../render/html.js';
 import { homeOps } from '../../render/home.js';
-import { legalOps } from '../../render/legal.js';
-import { homeGraph, legalGraph } from '../../render/schema.js';
+import { legalOps, siteFooter } from '../../render/legal.js';
+import { homeGraph, legalGraph, pageGraph } from '../../render/schema.js';
+import { applyOps, outer, stripComments } from './html.mjs';
+import { parseFile, renderPage, toText } from './page.mjs';
+import { fillText } from './tokens.mjs';
 
-function home(content, year) {
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const warn = (m) => console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'WARNING '}${m}`);
+
+// ---- header, phone menu and footer of every page from _pages/ ----
+function shell(content, files, page, main, year, list) {
+  const { meta } = page;
+  const book = meta.book ? `./?book=${esc(meta.book)}#book` : './#book';
+  const here = (f) => f === page ? ' aria-current="page"' : '';
+  const link = (f, label) => `<a href=".${esc(f.meta.url)}"${here(f)}>${esc(label)}</a>`;
+  return `<body class="page">
+
+  <a href="#main" class="skip-link">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a href="./" class="brand-mark">${esc(content.brand.wordmark)}</a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">${files.filter(f => f.meta.nav).map(f => `
+          <li>${link(f, f.meta.nav)}</li>`).join('')}
+        </ul>
+      </nav>
+      <div class="nav-cta">
+        <a href="${book}" class="btn btn-primary">Book a session <span class="arrow">→</span></a>
+        <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="drawer" id="drawer" aria-hidden="true" inert>
+    <a href="./">Home</a>${files.filter(f => f.meta.footer).map(f => `
+    ${link(f, f.meta.footer)}`).join('')}
+    <a href="${book}" class="btn btn-primary">Book a session</a>
+  </div>
+
+  <main id="main">${main}
+  </main>
+
+  <footer class="footer">${siteFooter(content, year, list)}
+  </footer>
+
+  <script defer src="analytics.js"></script>
+  <script type="module" src="page.js"></script>${meta.script ? `
+  <script type="module" src="${esc(meta.script)}"></script>` : ''}
+</body>`;
+}
+
+function fromFile(content, files, page, year, list, parts) {
+  const { meta } = page;
+  const path = meta.url.replace(/^\//, '');
+  const flat = path.endsWith('.html');
+  const { main, faq } = renderPage(content, page, parts);
+  const url = content.schema.url + path;
+  const description = fillText(content, meta.description);
+  // The first words of the page, for the schema, so it can never say more than the page does.
+  const summary = toText((main.match(/<p class="page-p">([\s\S]*?)<\/p>/) || [])[1] || '');
+  const index = meta.index !== 'no';
   return {
-    file: 'index.html',
-    path: '',
-    index: true,
-    sources: ['index.html', 'content.js', 'content.client.js', 'render/home.js'],
+    file: flat ? path : `${path}index.html`,
+    path,
+    root: flat ? '/' : '../'.repeat(path.split('/').length - 1),
+    index,
+    sources: [page.file, 'content.js'],
     scaffold: 'index.html',
-    entry: 'script.js',
-    head: {},                                    // her title and description, as typed in index.html
-    ops: homeOps(content, { prerender: true, year }),
-    graph: homeGraph(content)
-  };
-}
-
-function legal(content, key, year) {
-  const doc = content.legal.docs[key];
-  return {
-    file: doc.slug,
-    path: doc.slug,
-    index: true,
-    sources: [doc.slug, 'content.js', 'render/legal.js'],
-    scaffold: doc.slug,
-    entry: 'legal.js',
-    head: { title: `${doc.title} — ${content.brand.name}`, description: doc.metaDescription },
-    ops: legalOps(content, key, { year }),
-    graph: legalGraph(content, doc)
-  };
-}
-
-// The page shown for an address that does not exist. GitHub serves it at any depth, so
-// every path on it is from the root.
-function notFound(content, year) {
-  const html = `
-    <header class="legal-head">
-      <h1>This page is not here</h1>
-      <p class="legal-intro">The page you were after has moved, or the link has a small mistake in it.</p>
-    </header>
-    <section class="legal-section">
-      <h2>Where would you like to go?</h2>
-      <ul class="legal-list">
-        <li><a href="./">The homepage</a></li>
-        <li><a href="./#services">Sessions and prices</a></li>
-        <li><a href="./#book">Book a session</a></li>
-      </ul>
-      <p>If you still cannot find it, call or text me and I will help.</p>
-    </section>
-    <aside class="legal-aside">
-      <p><a class="btn btn-ghost" href="${esc(content.booking.phoneHref)}">Call ${esc(content.brand.phone)}</a></p>
-    </aside>`;
-  return {
-    file: '404.html',
-    path: '404.html',
-    index: false,
-    root: '/',
-    sources: [],
-    scaffold: content.legal.docs[legalKeys(content)[0]].slug,
-    entry: 'legal.js',
-    head: {
-      title: `Page not found | ${content.brand.name}`,
-      description: 'This page is not here. Find readings, Reiki and gift vouchers with Karine S. Matthews in Gilston, Gold Coast Hinterland.'
-    },
-    ops: [
-      ...legalOps(content, null, { year }),
-      { id: 'legalDoc', html, attrs: { 'data-doc': null } }
-    ],
-    graph: null
+    body: shell(content, files, page, main, year, list),
+    ops: [],
+    holds: 'main',
+    entry: ['page.js', ...(meta.script ? [meta.script] : [])],
+    head: { title: meta.title, description },
+    graph: index ? pageGraph(content, { url, h1: meta.h1, crumb: meta.crumb, description, summary, service: meta.service, article: meta.article === 'yes', faq }) : null
   };
 }
 
 export function sitePages(content, year) {
+  const files = readdirSync(ROOT + '_pages', { recursive: true }).map(f => `_pages/${f}`)
+    .filter(f => f.endsWith('.md')).map(f => ({ ...parseFile(ROOT + f), file: f }))
+    .sort((a, b) => (a.meta.order || 99) - (b.meta.order || 99));
+  const list = [{ label: 'Home', href: './' }, ...files.filter(f => f.meta.footer).map(f => ({ label: f.meta.footer, href: '.' + f.meta.url }))];
+  if (JSON.stringify(list) !== JSON.stringify(SITE_PAGES)) warn('SITE_PAGES in render/html.js no longer matches _pages/. The site is right; her dashboard preview shows the older footer list.');
+
+  const homeOpsNow = homeOps(content, { prerender: true, year, pages: list });
+  const home = applyOps(stripComments(readFileSync(ROOT + 'index.html', 'utf8')), homeOpsNow);
+  // Parts lifted from the finished homepage, so there is only ever one copy of them.
+  const parts = (content.vouchers && (content.vouchers.options || []).length) ? {
+    'voucher-form': `<div class="vouchers-grid">${outer(home, 'voucherPreview')}${outer(home, 'voucherForm')}</div>`
+  } : {};
+
   return [
-    home(content, year),
-    ...legalKeys(content).map(k => legal(content, k, year)),
-    notFound(content, year)
+    {
+      file: 'index.html', path: '', index: true,
+      sources: ['index.html', 'content.js', 'content.client.js', 'render/home.js'],
+      scaffold: 'index.html', entry: ['script.js'], holds: 'bookingForm',
+      head: {},                                  // its title and description are typed in index.html
+      ops: homeOpsNow,
+      graph: homeGraph(content)
+    },
+    ...files.map(f => fromFile(content, files, f, year, list, parts)),
+    ...legalKeys(content).map(key => {
+      const doc = content.legal.docs[key];
+      return {
+        file: doc.slug, path: doc.slug, index: true,
+        sources: [doc.slug, 'content.js', 'render/legal.js'],
+        scaffold: doc.slug, entry: ['legal.js'], holds: 'legalDoc',
+        head: { title: `${doc.title} — ${content.brand.name}`, description: doc.metaDescription },
+        ops: legalOps(content, key, { year, pages: list }),
+        graph: legalGraph(content, doc)
+      };
+    })
   ];
 }

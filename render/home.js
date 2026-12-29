@@ -16,10 +16,12 @@
 // options: reduced   build the still, everything-open version (reduced motion)
 //          prerender true only in build.mjs: adds the no-JavaScript fallbacks
 //          year      the footer year
+//          pages     every page, for the footer (build.mjs only)
 // ============================================================
 import {
   esc, em, paras, eyebrow, currencyAU, priceAUD, smsLink, bookingSms, splitWords,
   FOOTER_BLURB, footerDirect, footerSocials, footerCopy, footerLegal, legalKeys,
+  SITE_PAGES, pageLinks, moreLinks,
   GLYPHS, SOCIAL_ICONS, CHANNEL_ICONS
 } from './html.js';
 
@@ -83,7 +85,7 @@ function hero(c) {
     { id: 'heroKicker', html: esc(h.kicker) },
     // Her four pillars, gold-dot separated exactly as they sit on her banner.
     { id: 'heroTagline', html: (h.tagline || []).map(t => `<span>${esc(t)}</span>`).join('<i class="tagline-dot" aria-hidden="true">·</i>') },
-    { id: 'heroTitle', html: h.headlineLines.map(l => `<span class="line">${splitWords(l)}</span>`).join(''), attrs: { 'data-split': 'done' } },
+    { id: 'heroTitle', html: h.headlineLines.map(l => `<span class="line">${splitWords(l)}</span>`).join(' '), attrs: { 'data-split': 'done' } },
     { id: 'heroSub', html: esc(h.sub) },
     { id: 'heroCtas', html: `
     <a href="${esc(h.primaryCta.href)}" class="btn btn-primary">${esc(h.primaryCta.label)} ${ARROW}</a>
@@ -103,7 +105,9 @@ function intro(c) {
     { id: 'welcomeEmotional', html: em(i.emotional) },
     // Her closing copy is two paragraphs (2026-08-10), so it goes through paras().
     // #welcomeBody is a <div> for exactly this reason — <p> inside <p> is invalid.
-    { id: 'welcomeBody', html: paras(i.body, 'welcome-body-p') }
+    { id: 'welcomeBody', html: paras(i.body, 'welcome-body-p') },
+    // Ours, beside her copy and never inside it: who she is and where, in one plain line.
+    { ...show('welcomeWho', !!i.who), html: esc(i.who) }
   ];
 }
 
@@ -148,6 +152,7 @@ function serviceCard(c, o, s) {
         <a href="#book" class="btn ${s.enquireOnly ? 'btn-ghost' : 'btn-primary'}" data-book="${esc(s.id)}">${esc(s.cta.label)} ${ARROW}</a>
         ${s.supportsRef ? `<a href="#${esc(s.supportsRef)}" class="svc-link">What it may support →</a>` : ''}
       </div>
+      ${moreLinks(s.more)}
     </article>`;
 }
 
@@ -223,9 +228,10 @@ function reikiSupports(c) {
     { id: 'supportsEyebrow', html: eyebrow(r.eyebrow) },
     foil('supportsTitle', r.emotional),
     { id: 'supportsNote', html: esc(r.note) },
-    { id: 'supportsGrid', html: r.items.map(it => `<li class="support-chip" data-reveal>${esc(it)}</li>`).join('') }
+    { id: 'supportsGrid', html: reikiChips(c) }
   ];
 }
+export const reikiChips = (c) => c.reikiSupports.items.map(it => `<li class="support-chip" data-reveal>${esc(it)}</li>`).join('');
 
 function journey(c) {
   const j = c.journey;
@@ -247,7 +253,8 @@ function journey(c) {
         <p class="mode-body">${esc(m.body)}</p>
       </div>
     </div>
-  `).join('') }
+  `).join('') },
+    { id: 'journeyMore', html: moreLinks(j.more) }
   ];
 }
 
@@ -320,10 +327,13 @@ function gatherings(c, o) {
     foil('gatheringsTitle', g.emotional),
     { id: 'gatheringsPanels', html: items.map(it => panelHtml(o, it)).join('') },
     { id: 'gatheringsCta', html: (g.cta && g.cta.label)
-      ? `<a class="btn btn-primary" href="${esc(bookingSms(c, g.cta.intro))}">${esc(g.cta.label)} ${ARROW}</a>`
+      ? partyButton(c) + moreLinks(g.more)
       : '' }
   ];
 }
+// Opens a text to her with the enquiry started. Also the button on the parties page.
+export const partyButton = (c) =>
+  `<a class="btn btn-primary" href="${esc(bookingSms(c, c.gatherings.cta.intro))}">${esc(c.gatherings.cta.label)} ${ARROW}</a>`;
 
 // ---- GIFT VOUCHERS ----
 // Denominations are her REAL session prices, plus a free amount. There is no
@@ -405,7 +415,8 @@ function vouchers(c) {
       </span>
       <span class="bk-session-price">${o.amount ? esc(priceAUD(c, o.amount)) : 'You choose'}</span>
     </label>`).join('') },
-    ...voucherView(c, all[0], { amount: all[0].amount, to: '', from: '' })
+    ...voucherView(c, all[0], { amount: all[0].amount, to: '', from: '' }),
+    { id: 'vouchersMore', html: moreLinks(v.more) }
   ];
 }
 
@@ -425,14 +436,15 @@ const VOICE_ANON = 'A recent client';
 // imported from Google, so every one of them goes through esc() and can never be
 // parsed as markup. No spaces between the tags: that is how the cards have always
 // been built. Reviewers write in paragraphs too, so quotes go through paras().
-export function voiceCard(q, i) {
+// `clamp: false` is for a page that shows a few in full, with no button to open them.
+export function voiceCard(q, i, { clamp = true } = {}) {
   const isPrivate = q.source === 'direct';
   const sourceLine = isPrivate ? '' : (VOICE_SOURCES[q.source] || '');
-  return '<article class="voice-card is-clamped" data-reveal="">' +
+  return `<article class="voice-card${clamp ? ' is-clamped' : ''}" data-reveal="">` +
     '<span class="voice-quote-mark" aria-hidden="true">“</span>' +
     `<div class="voice-quote" id="voiceQuote${i}">${paras(q.quote, 'voice-quote-p')}</div>` +
-    `<button class="voice-more" type="button" aria-expanded="false" aria-controls="voiceQuote${i}">` +
-      '<span class="voice-more-label">Read the rest</span><span class="voice-more-chev" aria-hidden="true"></span></button>' +
+    (clamp ? `<button class="voice-more" type="button" aria-expanded="false" aria-controls="voiceQuote${i}">` +
+      '<span class="voice-more-label">Read the rest</span><span class="voice-more-chev" aria-hidden="true"></span></button>' : '') +
     '<div class="voice-meta">' +
       `<span class="voice-name">${esc(isPrivate ? VOICE_ANON : q.author)}</span>` +
       (q.service ? `<span class="voice-service">${esc(q.service)}</span>` : '') +
@@ -559,14 +571,16 @@ function comingSoon(c) {
   ];
 }
 
-export function faqItems(list) {
-  return list.map(f => `
+// `answer` is finished HTML, already escaped by whoever made it.
+export function faqItem(q, answer) {
+  return `
     <details class="faq-item" data-reveal>
-      <summary class="faq-q">${esc(f.q)}</summary>
-      <div class="faq-a">${esc(f.a)}</div>
+      <summary class="faq-q">${esc(q)}</summary>
+      <div class="faq-a">${answer}</div>
     </details>
-  `).join('');
+  `;
 }
+export const faqItems = (list) => list.map(f => faqItem(f.q, esc(f.a))).join('');
 
 function cta(c) {
   const k = c.cta;
@@ -599,14 +613,29 @@ function contact(c) {
       </div>
     </a>
   `).join('') },
-    { id: 'formNote', html: esc(b.responseTimeLabel) }
+    { id: 'formNote', html: esc(b.responseTimeLabel) },
+    whereIAm(c)
   ];
+}
+
+// The suburb and the drive to it. ⚠️ Never the street address.
+function whereIAm(c) {
+  const w = c.whereIAm;
+  if (!w) return { ...show('whereIAm', false), html: '' };
+  return { ...show('whereIAm', true), html: `
+              <h3>${esc(w.title)}</h3>
+              <p>${esc(w.intro)} ${esc(w.drive)}</p>
+              <p>${esc(w.far)}</p>
+            ` };
 }
 
 // ============================================================
 // BOOKING BUILDER — session + format + days/times + focus.
 // Markup here; wireBooking() in script.js makes it work and sends it.
 // ============================================================
+// `keys` are the names another page can use in /?book=<name>#book: `<service id>-<minutes>`
+// for each option, and the service id alone for its first. Minutes rather than the price,
+// so a price change never breaks a link.
 export function bookingSessions(c) {
   const out = [];
   c.services.forEach(s => {
@@ -614,9 +643,9 @@ export function bookingSessions(c) {
     if (s.options && s.options.length) {
       // `formats` is the one place that says where a service can happen.
       const inPersonOnly = !!s.formats && !s.formats.includes('online');
-      s.options.forEach(o => out.push({ id: `${s.id}-${o.price}`, serviceId: s.id, title: kind, duration: o.label, price: o.price, inPersonOnly }));
+      s.options.forEach((o, i) => out.push({ id: `${s.id}-${o.price}`, keys: [...(i === 0 ? [s.id] : []), `${s.id}-${parseInt(o.label, 10)}`], serviceId: s.id, title: kind, duration: o.label, price: o.price, inPersonOnly }));
     } else {
-      out.push({ id: s.id, serviceId: s.id, title: kind, duration: '', price: null, enquire: true, inPersonOnly: false });
+      out.push({ id: s.id, keys: [s.id], serviceId: s.id, title: kind, duration: '', price: null, enquire: true, inPersonOnly: false });
     }
   });
   return out;
@@ -715,6 +744,7 @@ function footer(c, o) {
     { id: 'footerSocials', html: footerSocials(c) },
     { id: 'footerCopy', html: footerCopy(c, o.year) },
     { id: 'footerRegion', html: esc(c.brand.region) },
+    { id: 'footerPages', html: pageLinks(o.pages) },
     { ...show('footerLegal', legalKeys(c).length > 0), html: footerLegal(c) }
   ];
 }
@@ -730,7 +760,7 @@ function nav(c) {
 }
 
 export function homeOps(content, options) {
-  const o = Object.assign({ reduced: false, prerender: false, year: '' }, options, { seq: 0 });
+  const o = Object.assign({ reduced: false, prerender: false, year: '', pages: SITE_PAGES }, options, { seq: 0 });
   return [
     ...hero(content),
     ...intro(content),

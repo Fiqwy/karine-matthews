@@ -40,7 +40,7 @@ function write(file, body) {
 // WHAT IS PUBLISHED. An allow-list: anything not named here stays private.
 // ------------------------------------------------------------
 const SCRIPTS = [
-  'analytics.js', 'script.js', 'legal.js', 'content.js', 'content.client.js',
+  'analytics.js', 'script.js', 'legal.js', 'page.js', 'voucher-page.js', 'content.js', 'content.client.js',
   ...readdirSync(join(ROOT, 'render')).filter(f => f.endsWith('.js')).sort().map(f => `render/${f}`),
   ...readdirSync(join(ROOT, 'vendor')).filter(f => f.endsWith('.js')).sort().map(f => `vendor/${f}`)
 ];
@@ -79,7 +79,7 @@ const css = { 'styles.css': { body: read('styles.css'), v: hash(read('styles.css
 const versioned = (file) => `${file}?v=${(css[file] || script(file)).v}`;
 
 // ------------------------------------------------------------
-// PAGES
+// PAGES (listed in tools/build/pages.mjs)
 // ------------------------------------------------------------
 const plain = (s) => s.replace(/&mdash;/g, '—').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const metaIn = (html, attr, name) => {
@@ -90,8 +90,9 @@ const metaIn = (html, attr, name) => {
 function headTags(page, html) {
   const title = page.head.title || plain(html.match(/<title>([^<]*)<\/title>/)[1]);
   const description = page.head.description || metaIn(html, 'name', 'description');
-  const ogTitle = metaIn(html, 'property', 'og:title') || title;
-  const ogDescription = metaIn(html, 'property', 'og:description') || description;
+  const own = !page.head.title;                       // only index.html carries its own share wording
+  const ogTitle = (own && metaIn(html, 'property', 'og:title')) || title;
+  const ogDescription = (own && metaIn(html, 'property', 'og:description')) || description;
   const url = ORIGIN + page.path;
   const meta = (attr, name, value) => `  <meta ${attr}="${name}" content="${esc(value)}">\n`;
   return `  <title>${esc(title)}</title>\n` +
@@ -119,6 +120,8 @@ function buildPage(page) {
     .replace(/(<meta name="theme-color"[^>]*>\n)/, (m) => m + head);
   if (html.split('<title>').length !== 2) throw new Error(`${page.file}: the head was not written`);
 
+  // A page from _pages/ keeps the homepage's <head> and brings its own body.
+  if (page.body) html = html.replace(/<body[\s\S]*<\/body>/, () => page.body);
   html = applyOps(html, page.ops);
 
   const ld = page.graph && jsonLd(page.graph);
@@ -128,12 +131,12 @@ function buildPage(page) {
   html = html.replace(/<html\b/, '<html data-prerendered');
 
   // The entry module's own imports, so they are fetched side by side instead of one by one.
-  const preload = script(page.entry).deps.map(d => `  <link rel="modulepreload" href="${d}">\n`).join('');
+  const preload = [...new Set(page.entry.flatMap(e => script(e).deps))].map(d => `  <link rel="modulepreload" href="${d}">\n`).join('');
   html = html.replace('</head>', () => `${preload}</head>`);
   html = html.replace(/(\s(?:src|href)=")([^":?#]+\.(?:js|css))(")/g, (_, a, f, b) => a + versioned(f) + b);
 
   if (page.root) html = rebase(html, page.root);
-  byId(html, page.entry === 'script.js' ? 'bookingForm' : 'legalDoc');   // still a whole page
+  byId(html, page.holds);                               // still a whole page
   return html.replace(/\n{3,}/g, '\n\n');
 }
 

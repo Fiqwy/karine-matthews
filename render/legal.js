@@ -5,7 +5,8 @@
 // Same shape as homeOps(): a list of { id, html }.
 // ============================================================
 import {
-  esc, smsLink, FOOTER_BLURB, footerDirect, footerSocials, footerCopy, footerLegal, legalKeys
+  esc, smsLink, FOOTER_BLURB, footerDirect, footerSocials, footerCopy, footerLegal, legalKeys,
+  SITE_PAGES, pageLinks
 } from './html.js';
 
 // Slim by design: this is a document, not a landing page. One way home and one
@@ -65,7 +66,7 @@ function legalDoc(content, key) {
 
 // Same markup and the same classes as the footer in index.html. The Explore links
 // go to the homepage's sections, so they work from any other page.
-export function siteFooter(content, year) {
+export function siteFooter(content, year, pages = SITE_PAGES) {
   return `
     <div class="container">
       <div class="footer-grid">
@@ -93,6 +94,7 @@ export function siteFooter(content, year) {
           <ul>${footerSocials(content)}</ul>
         </div>
       </div>
+      <nav class="footer-pages" aria-label="All pages">${pageLinks(pages)}</nav>
       <div class="footer-bottom">
         <span>${footerCopy(content, year)}</span>
         <span>${esc(content.brand.region)}</span>
@@ -101,11 +103,11 @@ export function siteFooter(content, year) {
     </div>`;
 }
 
-export function legalOps(content, key, { year }) {
+export function legalOps(content, key, { year, pages }) {
   const known = !!(content.legal && content.legal.docs && content.legal.docs[key]);
   return [
     { id: 'legalNav', html: slimHeader(content) },
     ...(known ? [{ id: 'legalDoc', html: legalDoc(content, key) }] : []),   // honest empty state: nothing rather than a shell
-    { id: 'legalFooter', html: siteFooter(content, year) }
+    { id: 'legalFooter', html: siteFooter(content, year, pages) }
   ];
 }

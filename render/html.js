@@ -56,6 +56,26 @@ export function splitWords(line) {
   ).join('');
 }
 
+// ---- EVERY PAGE, listed in the footer of every page ----
+// build.mjs passes the real list, read from _pages/, so the published site can never be
+// behind. This copy is only for the unbuilt files (her dashboard preview, local source).
+// The build warns when the two differ.
+export const SITE_PAGES = [
+  { label: 'Home', href: './' },
+  { label: 'Psychic readings and prices', href: './psychic-readings-gold-coast/' },
+  { label: 'Reiki', href: './reiki-gold-coast/' },
+  { label: 'Online readings', href: './online-psychic-readings/' },
+  { label: 'Psychic parties', href: './psychic-parties-gold-coast/' },
+  { label: 'Gift vouchers', href: './gift-vouchers/' },
+  { label: 'Your first reading', href: './guides/your-first-reading/' }
+];
+export const pageLinks = (pages) => pages.map(p => `<a href="${esc(p.href)}">${esc(p.label)}</a>`).join('');
+
+// The quiet "More about …" links from a homepage section to the page about it.
+export const moreLinks = (list) => (list && list.length)
+  ? `<div class="more-links">${list.map(l => `<a href="${esc(l.href)}" class="svc-link">${esc(l.label)}</a>`).join('')}</div>`
+  : '';
+
 // ---- FOOTER PARTS, shared by the homepage and every other page ----
 export const FOOTER_BLURB =
   'Intuitive psychic mediumship readings and Reiki healing. In person in Gilston, or online worldwide.';

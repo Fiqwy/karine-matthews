@@ -12,8 +12,11 @@ Starts no server. Headless, one browser at a time.
 Works on the source folder and on the built site (serve dist/ instead).
 
 stage_a_baseline.json holds what the page looked like BEFORE stage A (text hashes and
-section positions), with two known changes to #book swapped in: the reworded booking
-sentence, and the hidden "needs JavaScript" line added with the build. If Karine has
+section positions), with three known changes swapped in: the reworded booking sentence,
+the hidden "needs JavaScript" line, and a space between the two lines of the headline.
+
+What was added to the homepage on purpose since then is listed in ADDED. Those elements
+are hidden here before measuring, so everything else must still match to the pixel. If Karine has
 published new wording since, the text checks will differ for that reason: look at which
 section is named before assuming something broke.
 
@@ -25,6 +28,8 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASELINE = os.path.join(HERE, 'stage_a_baseline.json')
+ADDED = '.more-links,.welcome-who,.where-i-am,.footer-pages'
+ADDED_IDS = {'welcomeWho', 'journeyMore', 'vouchersMore', 'whereIAm', 'footerPages'}
 SIZES = ((390, 664), (1440, 900))
 LOCAL = ('localhost', '127.0.0.1', '::1')
 
@@ -47,11 +52,11 @@ RECORD = """(()=>{window.__beacons=[];
 STATE = r"""()=>{
   const secs=[...document.querySelectorAll('header[id],section[id],main>*[id],footer,#drawer')], sections={};
   secs.forEach(s=>{const r=s.getBoundingClientRect();
-    const c=s.cloneNode(true); c.querySelectorAll('noscript').forEach(n=>n.remove());
+    const c=s.cloneNode(true); c.querySelectorAll('noscript,ADDED').forEach(n=>n.remove());
     sections[s.id||s.tagName.toLowerCase()]={raw:c.textContent.replace(/\s+/g,' ').trim(),
       box:[r.left+scrollX,r.top+scrollY,r.width,r.height]}});
   return {sections, ids:[...document.querySelectorAll('[id]')].map(e=>e.id),
-    jsonld:JSON.parse(document.querySelector('#ldSchema').textContent)['@graph']}}"""
+    jsonld:JSON.parse(document.querySelector('#ldSchema').textContent)['@graph']}}""".replace('ADDED', ADDED)
 
 FORM = """()=>{const s=document.querySelector('#bookingForm input[name=session]:checked');
   const r=document.querySelector('#book').getBoundingClientRect();
@@ -115,13 +120,15 @@ def main():
             for motion in ('reduce', 'no-preference'):
                 name = f'{size[0]}x{size[1]}-{motion}'
                 ctx, page, outside, errors, posts = open_page(browser, base, size, motion)
-                page.goto(base + '/', wait_until='load'); page.wait_for_timeout(4500)
+                page.goto(base + '/', wait_until='load')
+                c.ok(page.evaluate('s=>document.querySelectorAll(s).length', ADDED) == 8, f'{name}: the additions to the homepage are not all there')
+                page.add_style_tag(content=ADDED + '{display:none!important}'); page.wait_for_timeout(4500)
                 height = page.evaluate('document.documentElement.scrollHeight')
                 for y in range(0, height, 500):
                     page.evaluate('y=>window.scrollTo(0,y)', y); page.wait_for_timeout(40)
                 page.evaluate('window.scrollTo(0,0)'); page.wait_for_timeout(1500)
                 got = page.evaluate(STATE); exp = want[name]
-                c.ok(got['ids'] == exp['ids'], f'{name}: element ids changed')
+                c.ok([i for i in got['ids'] if i not in ADDED_IDS] == exp['ids'], f'{name}: element ids changed')
                 c.ok(list(got['sections']) == list(exp['sections']), f'{name}: sections changed')
                 for key, e in exp['sections'].items():
                     g = got['sections'].get(key)

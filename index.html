@@ -13,8 +13,8 @@
     }
   </script>
 
-  <title>Karine S. Matthews — Psychic Medium &amp; Reiki Healer · Gold Coast</title>
-  <meta name="description" content="Intuitive psychic mediumship readings and Reiki energy healing with Karine S. Matthews. Readings in person in Gilston, Gold Coast Hinterland, or online worldwide.">
+  <title>Psychic Medium Gold Coast | Karine S. Matthews</title>
+  <meta name="description" content="Psychic mediumship readings and Reiki with Karine S. Matthews in Gilston, Gold Coast Hinterland. Readings in person or online, from $90. Book online.">
   <link rel="canonical" href="https://karinesmatthews.com/">
 
   <!-- Open Graph / Twitter -->
@@ -122,8 +122,12 @@
            reserves the space at first paint. -->
       <div class="container hero-content" id="heroContent">
         <p class="hero-kicker" id="heroKicker">Welcome to</p>
-        <h1 class="hero-title split" id="heroTitle"><span class="line"><span class="split-word" style="--i: 0;"><span>Reconnect</span></span> <span class="split-word" style="--i: 1;"><span>with</span></span></span><span class="line"><span class="split-word" style="--i: 0;"><span><em>Karine S. Matthews</em></span></span></span></h1>
-        <p class="hero-tagline" id="heroTagline"><span>Psychic Medium</span><i class="tagline-dot" aria-hidden="true">·</i><span>Intuitive Guidance</span><i class="tagline-dot" aria-hidden="true">·</i><span>Spiritual Healing</span><i class="tagline-dot" aria-hidden="true">·</i><span>Clarity</span></p>
+        <!-- One heading: her headline and her pillars, so it says what she does as well as her
+             name. Spans, because a heading cannot hold paragraphs. It looks as it always has. -->
+        <h1 class="hero-heading">
+          <span class="hero-title split" id="heroTitle"><span class="line"><span class="split-word" style="--i: 0;"><span>Reconnect</span></span> <span class="split-word" style="--i: 1;"><span>with</span></span></span> <span class="line"><span class="split-word" style="--i: 0;"><span><em>Karine S. Matthews</em></span></span></span></span>
+          <span class="hero-tagline" id="heroTagline"><span>Psychic Medium</span><i class="tagline-dot" aria-hidden="true">·</i><span>Intuitive Guidance</span><i class="tagline-dot" aria-hidden="true">·</i><span>Spiritual Healing</span><i class="tagline-dot" aria-hidden="true">·</i><span>Clarity</span></span>
+        </h1>
         <p class="hero-sub" id="heroSub">Guiding you toward clarity, healing, and connection.</p>
         <div class="hero-ctas" id="heroCtas"><a href="#book" class="btn btn-primary">Book a session <span class="arrow">→</span></a>
     <a href="sms:+61404098706?&amp;body=Hi%20Karine!%20I'd%20like%20to%20book%20a%20session.%20My%20name%3A%20" class="btn btn-ghost">Text Karine</a></div>
@@ -142,6 +146,7 @@
         <ul class="welcome-questions" id="welcomeQuestions" aria-label="You may be wondering"></ul>
         <p class="welcome-emotional foil-line" id="welcomeEmotional"></p>
         <!-- <div>, not <p>: her copy is multi-paragraph and goes through paras() -->
+        <p class="welcome-who" id="welcomeWho" hidden></p>
         <div class="welcome-body" id="welcomeBody"></div>
       </div>
     </section>
@@ -209,6 +214,7 @@
       </div>
       <div class="container">
         <div class="journey-modes" id="journeyModes"></div>
+        <div id="journeyMore"></div>
       </div>
     </section>
 
@@ -359,6 +365,7 @@
         </div>
         <!-- ⚖️ The short voucher terms. The full version is terms.html#vouchers. -->
         <aside class="voucher-terms" id="voucherTerms" hidden></aside>
+        <div id="vouchersMore"></div>
       </div>
     </section>
 
@@ -556,6 +563,7 @@
           <aside class="booking-side" data-reveal>
             <h3>Prefer to reach out directly?</h3>
             <div class="contact-channels" id="contactChannels"></div>
+            <div class="where-i-am" id="whereIAm" hidden></div>
             <p class="booking-reassure">Every reading is a gentle, private space. There are no silly questions, and nothing you share leaves the room.</p>
           </aside>
         </div>
@@ -592,6 +600,7 @@
           <ul id="footerSocials"></ul>
         </div>
       </div>
+      <nav class="footer-pages" id="footerPages" aria-label="All pages"></nav>
       <div class="footer-bottom">
         <span id="footerCopy">© Karine S. Matthews</span>
         <span id="footerRegion">Gilston, Gold Coast Hinterland, QLD</span>

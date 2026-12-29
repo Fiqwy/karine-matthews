@@ -11,7 +11,8 @@ const at = (content, hash) => ({ '@id': content.schema.url + hash });
 const businessRef = (content) => ({ '@type': 'LocalBusiness', ...at(content, '#business') });
 const sameAs = (content) => content.socials.map(s => s.url).filter(u => u && !/CONFIRM/.test(u));
 
-function business(content) {
+// `offers` are the ids of the services described on the same page.
+function business(content, offers = []) {
   const prices = content.services.flatMap(s => (s.options || []).map(o => o.price));
   return {
     ...content.schema,
@@ -19,6 +20,7 @@ function business(content) {
     // Hers to change in the dashboard, so it is read from there and never typed twice.
     telephone: String(content.brand.phoneHref).replace(/^tel:/, ''),
     ...(prices.length ? { priceRange: `$${Math.min(...prices)}-$${Math.max(...prices)} AUD` } : {}),
+    ...(offers.length ? { makesOffer: offers.map(id => ({ '@type': 'Offer', itemOffered: { '@id': id } })) } : {}),
     sameAs: sameAs(content).concat(content.schema.sameAs || [])
   };
 }
@@ -82,7 +84,44 @@ export function faqNode(content, pageUrl, list) {
 }
 
 export function graph(content, ...nodes) {
-  return { '@context': 'https://schema.org', '@graph': [business(content), website(content), ...nodes] };
+  const offers = nodes.filter(n => n['@type'] === 'Service').map(n => n['@id']);
+  return { '@context': 'https://schema.org', '@graph': [business(content, offers), website(content), ...nodes] };
+}
+
+// A page from _pages/. `service` is what its front matter says: a service id from
+// content.js, `online` (readings, by video) or `parties` (no price: Karine quotes each one).
+export function pageGraph(content, { url, h1, crumb, description, summary, service, article, faq }) {
+  const nodes = [{
+    '@type': 'WebPage', '@id': url, url, name: h1, description, inLanguage: 'en-AU',
+    isPartOf: at(content, '#website'), about: at(content, '#business'), breadcrumb: { '@id': `${url}#breadcrumb` }
+  }, {
+    '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`,
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: content.schema.url },
+      { '@type': 'ListItem', position: 2, name: crumb, item: url }
+    ]
+  }];
+  const own = { description: summary, url };
+  if (service === 'parties') {
+    const party = content.gatherings.items.find(i => i.id === 'parties');
+    if (party) nodes.push({ '@type': 'Service', ...at(content, '#service-parties'), name: party.title, provider: businessRef(content), ...own });
+  } else if (service === 'online') {
+    const s = content.services.find(x => x.id === 'readings');
+    nodes.push({
+      ...serviceNode(content, { ...s, formats: ['online'] }), ...at(content, '#service-readings-online'), ...own,
+      availableChannel: { '@type': 'ServiceChannel', name: content.booking.platforms.join(', '), serviceUrl: url }
+    });
+  } else if (service) {
+    nodes.push({ ...serviceNode(content, content.services.find(x => x.id === service)), ...own });
+  }
+  if (article) {
+    nodes.push(person(content), {
+      '@type': 'Article', '@id': `${url}#article`, headline: h1, description, image: content.schema.image, inLanguage: 'en-AU',
+      author: at(content, '#karine'), publisher: at(content, '#business'), mainEntityOfPage: { '@id': url }
+    });
+  }
+  if (faq.length) nodes.push(faqNode(content, url, faq));
+  return graph(content, ...nodes);
 }
 
 export function homeGraph(content) {

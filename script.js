@@ -8,8 +8,10 @@
 import { content } from './content.js';
 import { priceAUD } from './render/html.js';
 import {
-  homeOps, posterHtml, voucherChoices, voucherView, voucherValidity, bookingSessions, FORMAT_HINT, photoIsSent
+  homeOps, posterHtml, bookingSessions, FORMAT_HINT, photoIsSent
 } from './render/home.js';
+import { wireVouchers } from './render/voucher-form.js';
+import { initDrawer } from './render/drawer.js';
 import { homeGraph, jsonLd } from './render/schema.js';
 import { PRERENDERED, applyOps, refreshYear } from './render/dom.js';
 
@@ -249,44 +251,6 @@ function mountHeroVideo() {
   $('#hero').classList.add('has-video');
 }
 
-// ---- GIFT VOUCHERS: the card and the button follow what is chosen and typed ----
-function wireVouchers() {
-  const all = voucherChoices(content);
-  if (!all.length || !$('#vouchers')) return;
-  applyOps([voucherValidity(content, new Date())]);
-
-  const wrap = $('#voucherOptions');
-  const customField = $('#voucherCustomField');
-  const customInput = $('#voucherAmountInput');
-  const forInput = $('#voucherFor');
-  const fromInput = $('#voucherFrom');
-
-  function chosen() {
-    const sel = wrap.querySelector('input[name="voucher"]:checked');
-    return all.find(o => o.id === (sel && sel.value)) || all[0];
-  }
-  // Digits only — a voucher amount is a whole number of dollars.
-  function customAmount() {
-    const n = parseInt(String(customInput.value).replace(/[^0-9]/g, ''), 10);
-    return Number.isFinite(n) && n > 0 ? n : null;
-  }
-  function update() {
-    const o = chosen();
-    $$('.bk-session', wrap).forEach(l => l.classList.toggle('is-selected', !!l.querySelector('input:checked')));
-    customField.hidden = !o.isCustom;
-    applyOps(voucherView(content, o, {
-      amount: o.isCustom ? customAmount() : o.amount,
-      to: forInput.value.trim(),
-      from: fromInput.value.trim()
-    }));
-  }
-
-  wrap.addEventListener('change', update);
-  [customInput, forInput, fromInput].forEach(el => el.addEventListener('input', update));
-  // A reload can hand back what was typed before. By `pageshow` it has.
-  window.addEventListener('pageshow', update);
-}
-
 // ============================================================
 // VOICE CLAMP — long reviews open in place, they are never cut off.
 //
@@ -361,7 +325,7 @@ if (!PRERENDERED) {
 refreshYear();
 mountHeroVideo();
 wirePortrait();
-wireVouchers();
+wireVouchers(content);
 wireBooking();
 applySplits();
 initDisclosures();
@@ -443,33 +407,10 @@ document.addEventListener('click', e => {
 // NAV / DRAWER / FLOAT
 // ============================================================
 const nav = $('#nav');
-const burger = $('#burger');
-const drawer = $('#drawer');
-
-function openDrawer() {
-  drawer.classList.add('is-open');
-  drawer.removeAttribute('inert');
-  drawer.setAttribute('aria-hidden', 'false');
-  burger.setAttribute('aria-expanded', 'true');
-  document.body.style.overflow = 'hidden';
-  if (lenis && lenis.stop) lenis.stop();
-  const first = drawer.querySelector('a');
-  if (first) first.focus();
-}
-function closeDrawer() {
-  if (!drawer.classList.contains('is-open')) return;
-  drawer.classList.remove('is-open');
-  drawer.setAttribute('inert', '');
-  drawer.setAttribute('aria-hidden', 'true');
-  burger.setAttribute('aria-expanded', 'false');
-  document.body.style.overflow = '';
-  if (lenis && lenis.start) lenis.start();
-}
-burger.addEventListener('click', () => {
-  (burger.getAttribute('aria-expanded') === 'true') ? closeDrawer() : openDrawer();
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && drawer.classList.contains('is-open')) { closeDrawer(); burger.focus(); }
+// Lenis owns the scroll position here, so it pauses while the menu covers the page.
+const closeDrawer = initDrawer({
+  onOpen: () => { if (lenis && lenis.stop) lenis.stop(); },
+  onClose: () => { if (lenis && lenis.start) lenis.start(); }
 });
 
 window.addEventListener('scroll', () => {
@@ -764,13 +705,11 @@ function wireBooking() {
   applySelection();
 
   // Pre-select a session from the address, so another page can link straight to it:
-  // /?book=reiki#book (the #book part brings the form into view). Accepts a service id
-  // (its first option, same as data-book below) or `<service id>-<minutes>`, for example
-  // readings-60. The length is used rather than the price, so a price change never breaks
-  // a link. Anything else is ignored. This only ticks the box: it never submits or sends.
+  // /?book=reiki#book (the #book part brings the form into view). The names it accepts are
+  // the `keys` in bookingSessions(). Anything else is ignored. This only ticks the box: it
+  // never submits or sends.
   const wanted = new URLSearchParams(location.search).get('book');
-  const linked = wanted && sessions.find(s =>
-    wanted === s.serviceId || (s.duration && wanted === `${s.serviceId}-${parseInt(s.duration, 10)}`));
+  const linked = wanted && sessions.find(s => s.keys.includes(wanted));
   if (linked) {
     const box = $$('input[name="session"]', wrap).find(r => r.value === linked.id);
     if (box) { box.checked = true; applySelection(); }

@@ -3,7 +3,7 @@
  * Cookieless. Reports a pageview on load and Call/Text/Book taps to the
  * Applied Intelligence backend, so Karine sees visitor stats in her dashboard.
  * Plain script (NOT a module) — dependency-free, isolated, and must NEVER
- * throw or block the page. Loaded before the module script on index.html.
+ * throw or block the page. Loaded before the module script on every page.
  * ========================================================================== */
 (function () {
   'use strict';
