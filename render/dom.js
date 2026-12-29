@@ -1,0 +1,30 @@
+// ============================================================
+// KARINE S. MATTHEWS — BROWSER SIDE OF THE TEMPLATES
+// The only file in render/ that touches the page. Shared by script.js and legal.js.
+// ============================================================
+
+// build.mjs stamps <html data-prerendered> on every page it writes. With the stamp the
+// words are already there and are never written again, only wired up. Without it (her
+// dashboard preview, plain local source) the templates run in the browser.
+export const PRERENDERED = document.documentElement.hasAttribute('data-prerendered');
+
+export function applyOps(ops) {
+  ops.forEach(op => {
+    if (op.drop) {
+      document.querySelectorAll(`[${op.drop[0]}="${op.drop[1]}"]`)
+        .forEach(a => ((op.li && a.closest('li')) || a).remove());
+      return;
+    }
+    const el = document.getElementById(op.id);
+    if (!el) return;
+    if (op.dropClass) el.classList.remove(op.dropClass);
+    if (op.addClass) el.classList.add(op.addClass);
+    Object.entries(op.attrs || {}).forEach(([k, v]) => (v === null ? el.removeAttribute(k) : el.setAttribute(k, v)));
+    if (op.html !== undefined) el.innerHTML = op.html;
+  });
+}
+
+// A page built in December must not still say last year in January.
+export function refreshYear() {
+  document.querySelectorAll('[data-year]').forEach(el => { el.textContent = new Date().getFullYear(); });
+}

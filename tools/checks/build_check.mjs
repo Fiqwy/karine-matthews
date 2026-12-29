@@ -1,0 +1,165 @@
+// ============================================================
+// Checks the finished site in dist/ before it is deployed. Plain Node, no network.
+//
+//   node build.mjs && node tools/checks/build_check.mjs [folder]
+//
+// A FAILURE means the output is broken: nothing is deployed and the old site stays up.
+// ⚠️ This also runs every time Karine publishes from her dashboard, so nothing she can
+// type or remove there may ever fail it. Anything traced to her own content is a WARNING.
+// ============================================================
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, posix, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DIST = resolve(process.argv[2] || join(ROOT, 'dist'));
+const read = (f) => readFileSync(join(DIST, f), 'utf8');
+
+let passed = 0;
+const failed = [];
+const ok = (cond, label) => { if (cond) passed++; else failed.push(label); };
+const warn = (msg) => console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'WARNING '}${msg}`);
+
+const files = readdirSync(DIST, { recursive: true, withFileTypes: true })
+  .filter(d => !d.isDirectory())
+  .map(d => posix.relative(DIST, posix.join(d.parentPath || d.path, d.name)));
+const { content } = await import(pathToFileURL(join(DIST, 'content.js')).href);
+const hers = readFileSync(join(ROOT, 'content.client.js'), 'utf8');
+const isHers = (text) => hers.includes(text) || hers.includes(JSON.stringify(text).slice(1, -1));
+
+// ---- 1. Only what is meant to be public ----
+const ALLOWED = [
+  /^(index|404|privacy|terms|disclaimer)\.html$/, /^google[0-9a-f]+\.html$/, /^[a-z0-9-]+(\/[a-z0-9-]+)*\/index\.html$/,
+  /^(analytics|script|legal|content|content\.client|sw)\.js$/, /^(render|vendor)\/[\w.-]+\.js$/,
+  /^(styles\.css|robots\.txt|sitemap\.xml|CNAME)$/, /^assets\/([\w-][\w.-]*\/)*[\w-][\w.-]*\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i
+];
+files.forEach(f => ok(ALLOWED.some(re => re.test(f)), `${f} should not be published`));
+['index.html', '404.html', 'content.js', 'script.js', 'legal.js', 'analytics.js', 'styles.css', 'sw.js', 'CNAME', 'robots.txt', 'sitemap.xml']
+  .forEach(f => ok(files.includes(f), `${f} is missing`));
+
+// ---- 2. Files that must arrive untouched ----
+const same = (f) => existsSync(join(DIST, f)) && readFileSync(join(DIST, f)).equals(readFileSync(join(ROOT, f)));
+['content.client.js', 'CNAME', 'robots.txt', 'sw.js'].forEach(f => ok(same(f), `${f} is not byte for byte the source file`));
+const proof = readdirSync(ROOT).filter(f => /^google[0-9a-f]+\.html$/.test(f));
+ok(proof.length > 0, 'No Search Console verification file in the source');
+proof.forEach(f => ok(same(f), `${f} (Search Console verification) is missing or changed`));
+
+// ---- 3. Every page ----
+const decode = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const squash = (s) => s.replace(/\s+/g, ' ').trim();
+const textOf = (html) => squash(decode(html.replace(/^[\s\S]*?<body/, '<body').replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ')));
+const one = (html, re) => { const m = [...html.matchAll(re)]; return m.length === 1 ? decode(m[0][1]) : null; };
+const ORIGIN = content.schema.url;
+const pages = files.filter(f => f.endsWith('.html') && !/^google/.test(f));
+const html = Object.fromEntries(pages.map(f => [f, read(f)]));
+const addressOf = (f) => ORIGIN + f.replace(/(^|\/)index\.html$/, '$1');
+const ids = Object.fromEntries(pages.map(f => [f, [...html[f].matchAll(/\sid="([^"]*)"/g)].map(m => m[1])]));
+const seen = { title: new Map(), description: new Map() };
+const TOO_LONG_FOR_NOW = ['index.html'];   // keeps today's wording until the approved new title goes in
+
+const checkFile = (from, ref, what) => {
+  const [path, hash] = ref.replace(/\?[^#]*/, '').split('#');
+  let target = path === '' ? from : posix.normalize(path.startsWith('/') ? path.slice(1) : posix.join(posix.dirname(from), path));
+  if (/^(\.\/?)?$|\/$/.test(target)) target = posix.join(target, 'index.html');
+  const found = files.includes(target);
+  if (!found && isHers(path)) return warn(`${from}: ${what} "${ref}" is not there. It comes from her dashboard.`);
+  ok(found, `${from}: ${what} "${ref}" leads nowhere`);
+  if (found && hash) ok(ids[target] && ids[target].includes(hash), `${from}: "${ref}" points at a part of the page that does not exist`);
+};
+
+for (const f of pages) {
+  const h = html[f];
+  const indexable = !/<meta name="robots" content="noindex">/.test(h);
+  ok(/<html\b[^>]*\sdata-prerendered[\s>]/.test(h), `${f}: no pre-rendered stamp`);
+  ok(/<html\b[^>]*\slang="en-AU"/.test(h), `${f}: no language`);
+  ok((h.match(/<h1\b/g) || []).length === 1, `${f}: needs exactly one h1`);
+  // She can empty a headline in her dashboard, so this only warns. The outcome panel's is filled on send.
+  if (/<h[1-6]\b[^>]*>\s*<\/h[1-6]>/.test(h.replace(/<h3 id="bkHandoffHeading"><\/h3>/, ''))) warn(`${f}: a heading is empty`);
+  ok(new Set(ids[f]).size === ids[f].length, `${f}: an id is used twice`);
+
+  const title = one(h, /<title>([^<]*)<\/title>/g);
+  const description = one(h, /<meta name="description" content="([^"]*)">/g);
+  for (const [kind, value, max] of [['title', title, 60], ['description', description, 160]]) {
+    ok(!!value, `${f}: needs exactly one ${kind}`);
+    if (!value) continue;
+    ok(!seen[kind].has(value), `${f}: same ${kind} as ${seen[kind].get(value)}`);
+    seen[kind].set(value, f);
+    if (value.length > max && TOO_LONG_FOR_NOW.includes(f)) warn(`${f}: ${kind} is ${value.length} characters, over ${max}`);
+    else ok(value.length <= max, `${f}: ${kind} is ${value.length} characters, over ${max}`);
+  }
+  if (indexable) {
+    ok(one(h, /<link rel="canonical" href="([^"]*)">/g) === addressOf(f), `${f}: canonical is not its own address`);
+    ok(one(h, /<meta property="og:url" content="([^"]*)">/g) === addressOf(f), `${f}: og:url is not its own address`);
+  } else ok(!h.includes('rel="canonical"'), `${f}: noindex and canonical together`);
+  ['og:title', 'og:description', 'og:image'].forEach(p => ok(!!one(h, new RegExp(`<meta property="${p}" content="([^"]+)">`, 'g')), `${f}: no ${p}`));
+  ['twitter:card', 'twitter:title', 'twitter:description', 'twitter:image'].forEach(p => ok(!!one(h, new RegExp(`<meta name="${p}" content="([^"]+)">`, 'g')), `${f}: no ${p}`));
+
+  // Notes to ourselves must never reach a page. If she typed the word, that is hers to fix.
+  const text = textOf(h);
+  for (const m of h.matchAll(/\[NEEDS KARINE|\[DRIVE|\{\{|\bCONFIRM\b|\bDRAFT\b/g)) {
+    if (hers.includes(m[0])) warn(`${f}: contains "${m[0]}", which is in her dashboard content`);
+    else ok(false, `${f}: contains the marker "${m[0]}"`);
+  }
+
+  // Links and files.
+  const refs = [...h.matchAll(/\s(href|src|poster|data-inclusion-video|data-poster)="([^"]*)"/g)].map(m => [m[1], decode(m[2])]);
+  refs.push(...[...h.matchAll(/url\(&quot;([^&]*)&quot;\)/g)].map(m => ['background', m[1]]));
+  refs.filter(([, r]) => r !== '' && !/^[a-z][a-z0-9+.-]*:/i.test(r)).forEach(([k, r]) => checkFile(f, r, k));
+  refs.filter(([k, r]) => (k === 'src' || k === 'href') && /\.(js|css)(\?|$)/.test(r) && !/^https?:/.test(r))
+    .forEach(([, r]) => ok(/\?v=[0-9a-f]{10}$/.test(r), `${f}: ${r} has no version`));
+
+  // Structured data.
+  const blocks = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  ok(blocks.length === (indexable ? 1 : 0), `${f}: ${blocks.length} JSON-LD blocks`);
+  for (const block of blocks) {
+    let data = null;
+    try { data = JSON.parse(block); } catch (_) { /* reported below */ }
+    ok(!!data && Array.isArray(data['@graph']), `${f}: JSON-LD does not parse as one graph`);
+    if (!data || !data['@graph']) continue;
+    ok(!/"(Review|AggregateRating|ProfessionalService|Product)"|"(review|aggregateRating|streetAddress|openingHours\w*)"/.test(block), `${f}: JSON-LD holds a type or field this site must not claim`);
+    const nodes = data['@graph'];
+    const known = new Set(nodes.map(n => n['@id']));
+    JSON.stringify(data, (k, v) => { if (k === '@id') ok(known.has(v), `${f}: JSON-LD points at ${v}, which is not in it`); return v; });
+    const business = nodes.find(n => n['@id'] === `${ORIGIN}#business`) || {};
+    ok(business['@type'] === 'LocalBusiness', `${f}: no LocalBusiness`);
+    ok(h.includes(`href="tel:${business.telephone}"`), `${f}: the schema phone number is not on the page`);
+    const reiki = nodes.find(n => n['@id'] === `${ORIGIN}#service-reiki`);
+    if (reiki) {
+      const areas = reiki.areaServed.map(a => a.name);
+      ok(areas.length === 1 && areas[0] === content.brand.servesInPerson, `${f}: Reiki is marked somewhere other than in person`);
+    }
+    nodes.filter(n => n['@type'] === 'Service').flatMap(n => n.offers || [])
+      .forEach(o => ok(text.includes(`$${o.price}`), `${f}: schema price $${o.price} is not on the page`));
+    nodes.filter(n => n['@type'] === 'FAQPage').flatMap(n => n.mainEntity).forEach(q =>
+      ok(text.includes(squash(q.name)) && text.includes(squash(q.acceptedAnswer.text)), `${f}: schema question not on the page: ${q.name}`));
+  }
+}
+
+// ---- 4. Scripts load each other, always by version ----
+files.filter(f => f.endsWith('.js') && !f.startsWith('vendor/')).forEach(f => {
+  for (const m of read(f).matchAll(/^(?:import|export)\b[^;'"]*?\bfrom\s+['"](\.[^'"]+)['"]/gm)) {
+    checkFile(f, m[1], 'import');
+    ok(/\?v=[0-9a-f]{10}$/.test(m[1]), `${f}: import ${m[1]} has no version`);
+  }
+});
+[content.hero.video, content.hero.poster, ...[...read('script.js').matchAll(/src="(assets\/[^"$]+)"/g)].map(m => m[1])]
+  .filter(Boolean).forEach(a => checkFile('index.html', a, 'script asset'));
+
+// ---- 5. Sitemap ----
+const listed = [...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map(m => m[1]).sort();
+const wanted = pages.filter(f => !/<meta name="robots" content="noindex">/.test(html[f])).map(addressOf).sort();
+ok(JSON.stringify(listed) === JSON.stringify(wanted), `Sitemap lists ${listed.join(' ')} but the indexable pages are ${wanted.join(' ')}`);
+ok(read('robots.txt').includes(`Sitemap: ${ORIGIN}sitemap.xml`), 'robots.txt has no sitemap line');
+
+// ---- 6. Prices typed into an FAQ answer. Hers to write, so only ever a warning ----
+const real = new Set([
+  ...content.services.flatMap(s => (s.options || []).map(o => o.price)),
+  ...((content.vouchers && content.vouchers.options) || []).map(o => o.amount),
+  ...((content.shop && content.shop.products) || []).map(p => p.price)
+].map(Number));
+content.faq.forEach(f => [...f.a.matchAll(/\$\s?(\d[\d,]*)/g)].map(m => Number(m[1].replace(/,/g, '')))
+  .filter(n => !real.has(n)).forEach(n => warn(`FAQ "${f.q}" says $${n}, which is not a price anywhere else on the site`)));
+
+failed.forEach(f => console.error(`${process.env.GITHUB_ACTIONS ? '::error::' : 'FAIL '}${f}`));
+console.log(`dist: ${pages.length} pages, ${files.length} files, ${passed} passed, ${failed.length} failed`);
+process.exit(failed.length ? 1 : 0);

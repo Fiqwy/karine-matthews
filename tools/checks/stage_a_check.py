@@ -9,8 +9,11 @@ SAFE BY DESIGN: only a local address is accepted, every request to anywhere else
 blocked, sendBeacon is replaced by a recorder, and the booking form is never submitted.
 Starts no server. Headless, one browser at a time.
 
+Works on the source folder and on the built site (serve dist/ instead).
+
 stage_a_baseline.json holds what the page looked like BEFORE stage A (text hashes and
-section positions), with the one reworded booking sentence swapped in. If Karine has
+section positions), with two known changes to #book swapped in: the reworded booking
+sentence, and the hidden "needs JavaScript" line added with the build. If Karine has
 published new wording since, the text checks will differ for that reason: look at which
 section is named before assuming something broke.
 
@@ -44,10 +47,11 @@ RECORD = """(()=>{window.__beacons=[];
 STATE = r"""()=>{
   const secs=[...document.querySelectorAll('header[id],section[id],main>*[id],footer,#drawer')], sections={};
   secs.forEach(s=>{const r=s.getBoundingClientRect();
-    sections[s.id||s.tagName.toLowerCase()]={raw:s.textContent.replace(/\s+/g,' ').trim(),
+    const c=s.cloneNode(true); c.querySelectorAll('noscript').forEach(n=>n.remove());
+    sections[s.id||s.tagName.toLowerCase()]={raw:c.textContent.replace(/\s+/g,' ').trim(),
       box:[r.left+scrollX,r.top+scrollY,r.width,r.height]}});
   return {sections, ids:[...document.querySelectorAll('[id]')].map(e=>e.id),
-    jsonld:JSON.parse(document.querySelector('#ldSchema').textContent)}}"""
+    jsonld:JSON.parse(document.querySelector('#ldSchema').textContent)['@graph']}}"""
 
 FORM = """()=>{const s=document.querySelector('#bookingForm input[name=session]:checked');
   const r=document.querySelector('#book').getBoundingClientRect();

@@ -103,8 +103,8 @@ const base = {
       tagline: "Reconnect with Clarity, Guidance & Spirit.",
       modality: "In person in Gilston, or online via FaceTime, WhatsApp or Zoom",
       // Developer-only, never shown: the machine-readable twin of `modality`, read by
-      // renderSchema(). "in-person" and "online" are the only two values. Keep it in
-      // step with the sentence above.
+      // render/schema.js and the booking form. "in-person" and "online" are the only
+      // two values. Keep it in step with the sentence above.
       formats: ["in-person", "online"],
       // Her own photo of the tarot spread on the reading table. Sits at the head
       // of the card so the sessions section is not a wall of text (2026-08-10).
@@ -1261,16 +1261,15 @@ const base = {
     }
   },
 
-  // Base LocalBusiness node. renderSchema() assembles this + a Person node +
-  // Service nodes (from services[]) + an FAQPage (from faq[]) into a @graph.
+  // Base LocalBusiness node. render/schema.js links this + WebSite + Person + Service
+  // nodes (from services[]) + an FAQPage (from faq[]) into one @graph.
   schema: {
-    "@type": ["ProfessionalService", "HealthAndBeautyBusiness"],
+    "@type": "LocalBusiness",
     name: "Karine S. Matthews",
     description: "Psychic medium and Reiki healer in Gilston, Gold Coast Hinterland. Intuitive psychic mediumship readings in person and online worldwide, and Reiki healing in person.",
-    priceRange: "$$",
+    // priceRange and telephone are filled in by render/schema.js, from services[] and brand.phoneHref.
     image: "https://karinesmatthews.com/assets/og/og-image.jpg",
     url: "https://karinesmatthews.com/",
-    telephone: "+61404098706",                                       // CONFIRM
     // No `email` node — she asked for email to be removed (2026-08-10).
     address: {                                                     // locality only — honest for a home practice
       "@type": "PostalAddress",
@@ -1281,8 +1280,10 @@ const base = {
     areaServed: [
       { "@type": "Place", name: "Gilston, Gold Coast Hinterland, QLD" },
       { "@type": "Place", name: "Online worldwide" }
-    ]
-    // sameAs (socials) is assembled from socials[] in renderSchema()
+    ],
+    sameAs: ["https://www.google.com/maps?cid=14716382885422930765"]
+    // Her Google Business Profile (the id is the one inside her review link). The
+    // socials are added from socials[] in render/schema.js.
   }
 };
 

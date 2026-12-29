@@ -1,10 +1,17 @@
 // ============================================================
 // KARINE S. MATTHEWS — APP SCRIPT
-// Renders from content.js, wires Lenis + GSAP, golden-hour motion layer.
-// Booking is SMS-first: every Book / Text / Order button resolves to
-// a pre-filled sms: message (no server, no fake-success forms).
+// Wires the homepage: Lenis + GSAP, the golden-hour motion layer, the voucher and
+// booking forms. The markup itself comes from render/, which build.mjs also uses to
+// write the published page, so on karinesmatthews.com the words are already in the
+// HTML when this runs and it only attaches behaviour (see render/dom.js).
 // ============================================================
 import { content } from './content.js';
+import { priceAUD } from './render/html.js';
+import {
+  homeOps, posterHtml, voucherChoices, voucherView, voucherValidity, bookingSessions, FORMAT_HINT, photoIsSent
+} from './render/home.js';
+import { homeGraph, jsonLd } from './render/schema.js';
+import { PRERENDERED, applyOps, refreshYear } from './render/dom.js';
 
 const REDUCED  = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NO_HOVER = matchMedia('(hover: none)').matches;
@@ -16,17 +23,6 @@ if (FX) document.documentElement.classList.add('fx');
 
 function $(sel, root = document) { return root.querySelector(sel); }
 function $$(sel, root = document) { return Array.from(root.querySelectorAll(sel)); }
-
-// Currency — plain AUD, no decimals (prices are whole dollars).
-function currencyAU(n) { return '$' + Number(n).toLocaleString('en-AU'); }
-// Karine asked for prices to read "$90 AUD". priceSuffix lives in content.js.
-function priceAUD(n) { const sfx = content.booking && content.booking.priceSuffix; return currencyAU(n) + (sfx ? ' ' + sfx : ''); }
-
-// Build a pre-filled SMS booking/enquiry link from a short intro line.
-function bookingSms(intro) {
-  const body = encodeURIComponent(`Hi Karine! ${intro} My name: `);
-  return `${content.booking.smsHref}?&body=${body}`;
-}
 
 // ============================================================
 // SPLIT-TEXT — wraps words (and inline <em> accents) for the reveal.
@@ -66,44 +62,10 @@ function applySplits() {
   });
 }
 
-// Karine writes her copy in paragraphs. Split on blank lines so her
-// intended breaks survive instead of collapsing into one block.
-function paras(text, cls) {
-  return String(text || '').split(/\n{2,}/).map(t => `<p class="${cls}">${t.trim()}</p>`).join('');
-}
-
 // ============================================================
-// DISCLOSURE (accordion) — Nicholas, 2026-08-10: "make them a drop-down so
-// that there's not as much writing at once."
-//
-// Rules this obeys:
-//  • real <button> with aria-expanded + aria-controls, so it is keyboard
-//    operable and announced correctly. No div-with-onclick.
-//  • height is animated with a plain CSS transition, not JS per-frame work,
-//    so it never adds a second raf and never fights Lenis.
-//  • under reduced motion it returns the content RAW — no button, no panel,
-//    everything visible and static (hard rule 6). That is why REDUCED is
-//    checked here and not only in CSS.
-//  • the price, duration and Book CTA are never inside a panel. They are the
-//    conversion path and stay visible whether it is open or shut.
+// DISCLOSURE (accordion) — opens and closes the panels disclosure() writes in
+// render/home.js. The rules it obeys are noted there.
 // ============================================================
-let discloseSeq = 0;
-function disclosure(label, innerHtml, cls) {
-  if (!innerHtml) return '';
-  if (REDUCED) return `<div class="${cls || ''} disclose-static">${innerHtml}</div>`;
-  const id = `disclose-${++discloseSeq}`;
-  return `
-    <div class="disclose ${cls || ''}">
-      <button type="button" class="disclose-toggle" aria-expanded="false" aria-controls="${id}">
-        <span class="disclose-label">${label}</span>
-        <span class="disclose-chev" aria-hidden="true"></span>
-      </button>
-      <div class="disclose-panel" id="${id}">
-        <div class="disclose-inner">${innerHtml}</div>
-      </div>
-    </div>`;
-}
-
 function initDisclosures() {
   if (REDUCED) return;
   const panels = $$('.disclose-panel');
@@ -220,9 +182,10 @@ function initRails() {
 // player ever does is loop = true.
 // ============================================================
 function initInclusionVideos() {
+  if (REDUCED) return;
   $$('[data-inclusion-video]').forEach(mount => {
     const src = mount.dataset.inclusionVideo;
-    if (!src) return;
+    if (!src || mount.querySelector('video')) return;
     const v = document.createElement('video');
     v.className = 'inclusion-video';
     v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
@@ -250,411 +213,53 @@ function initInclusionVideos() {
   });
 }
 
-// Small inline SVG glyph set (stroke icons).
-const GLYPHS = {
-  home:   `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15 16 6l11 9"/><path d="M8 13v12h16V13"/><path d="M13 25v-6h6v6"/></svg>`,
-  globe:  `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="11"/><path d="M5 16h22M16 5c3 3.5 4.5 7 4.5 11S19 24 16 27c-3-3-4.5-7-4.5-11S13 8.5 16 5z"/></svg>`,
-  moon:   `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 20a8 8 0 1 1-6-13 6.5 6.5 0 1 0 6 13z"/></svg>`,
-  portal: `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="16" cy="16" rx="6" ry="11"/><ellipse cx="16" cy="16" rx="11" ry="11"/></svg>`,
-  cards:  `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5" width="13" height="19" rx="2" transform="rotate(-8 13 14)"/><rect x="12" y="8" width="13" height="19" rx="2" transform="rotate(6 18 17)"/></svg>`,
-  gift:   `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13h20v4H6zM8 17v9h16v-9M16 13v13"/><path d="M16 13s-5 0-6-3 3-3 6 3c3-6 7-5 6 3 0 3-6 0-6 0z"/></svg>`,
-  star:   `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.9L21 11l-6.6 2.1L12 20l-2.4-6.9L3 11l6.6-2.1z"/></svg>`
-};
+// ============================================================
+// PRE-RENDERED PAGE, REDUCED MOTION
+// The published HTML is written once for everyone, so it holds the version with
+// accordions and a video slot. Under reduced motion both become what the templates
+// would have made for this visitor: the words open and still, and a photo.
+// ============================================================
+function settleReduced() {
+  $$('.disclose').forEach(d => {
+    const still = document.createElement('div');
+    still.className = d.className.replace(/^disclose\s+/, '') + ' disclose-static';
+    still.append(...$('.disclose-inner', d).childNodes);
+    d.replaceWith(still);
+  });
+  $$('[data-inclusion-video]').forEach(mount => {
+    mount.innerHTML = posterHtml(mount.dataset.poster, mount.dataset.label);
+  });
+}
 
-// ============================================================
-// RENDERERS
-// ============================================================
-function renderHero() {
+// Cinematic hero background: the poster is already painted; the video layers in when
+// motion is allowed. Reduced-motion keeps the still poster only.
+function mountHeroVideo() {
   const h = content.hero;
-  $('#heroKicker').textContent = h.kicker;
-  // Her four pillars, gold-dot separated exactly as they sit on her banner.
-  $('#heroTagline').innerHTML = (h.tagline || [])
-    .map(t => `<span>${t}</span>`).join('<i class="tagline-dot" aria-hidden="true">·</i>');
-
-  const title = $('#heroTitle');
-  title.innerHTML = h.headlineLines.map(line => `<span class="line">${line}</span>`).join('');
-  title.querySelectorAll('.line').forEach(splitElement);
-  title.dataset.split = 'done';
-
-  $('#heroSub').textContent = h.sub;
-
-  const secondaryHref = h.secondaryCta.intent === 'sms'
-    ? bookingSms("I'd like to book a session.")
-    : h.secondaryCta.href;
-  $('#heroCtas').innerHTML = `
-    <a href="${h.primaryCta.href}" class="btn btn-primary">${h.primaryCta.label} <span class="arrow">→</span></a>
-    <a href="${secondaryHref}" class="btn btn-ghost">${h.secondaryCta.label}</a>
-  `;
-
-  const trust = $('#heroTrust');
-  if (trust && Array.isArray(h.trust)) {
-    trust.innerHTML = h.trust.map(t => `<li>${t}</li>`).join('');
-  }
-
-  // Cinematic hero background: poster paints immediately; the video layers in when
-  // motion is allowed. Reduced-motion keeps the still poster only.
   const media = $('#heroMedia');
-  if (h.poster) media.style.backgroundImage = `url(${h.poster})`;
-  if (!REDUCED && h.video) {
-    const v = document.createElement('video');
-    v.className = 'hero-video';
-    v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
-    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('autoplay', '');
-    v.setAttribute('loop', ''); v.setAttribute('preload', 'auto');
-    if (h.poster) v.poster = h.poster;
-    v.src = h.video;
-    media.appendChild(v);
-    const p = v.play(); if (p && typeof p.catch === 'function') p.catch(() => {});
-    $('#hero').classList.add('has-video');
-  }
+  if (REDUCED || !h.video || $('.hero-video', media)) return;
+  const v = document.createElement('video');
+  v.className = 'hero-video';
+  v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('autoplay', '');
+  v.setAttribute('loop', ''); v.setAttribute('preload', 'auto');
+  if (h.poster) v.poster = h.poster;
+  v.src = h.video;
+  media.appendChild(v);
+  const p = v.play(); if (p && typeof p.catch === 'function') p.catch(() => {});
+  $('#hero').classList.add('has-video');
 }
 
-function renderIntro() {
-  const i = content.intro;
-  $('#welcomeEyebrow').innerHTML = `<span class="dot"></span> ${i.eyebrow}`;
-  const q = $('#welcomeQuestions');
-  if (q) { q.classList.add('stagger'); q.innerHTML = (i.questions || []).map(t => `<li>${t}</li>`).join(''); }
-  $('#welcomeEmotional').innerHTML = i.emotional;
-  // Her closing copy is two paragraphs (2026-08-10), so it goes through paras().
-  // #welcomeBody is a <div> for exactly this reason — <p> inside <p> is invalid.
-  $('#welcomeBody').innerHTML = paras(i.body, 'welcome-body-p');
-}
-
-// ---- EARLY PROOF: one featured, real reflection placed high (hide if none) ----
-function renderEarlyProof() {
-  const section = $('#proof-early');
-  if (!section) return;
-  // `featured` is its own key (2026-12-08), separate from the `quotes` list her
-  // content portal edits, so adding or removing a review can never hide this section.
-  const feat = content.testimonials && content.testimonials.featured;
-  if (!feat || !feat.quote) { section.hidden = true; return; }   // honest: no featured quote → no section
-  section.hidden = false;
-  $('#proofEarlyQuote').textContent = feat.quote;
-  $('#proofEarlyMeta').textContent = [feat.name, feat.service].filter(Boolean).join(' · ');
-}
-
-function renderServices() {
-  $('#servicesGrid').innerHTML = content.services.map(s => {
-    const priceRow = s.enquireOnly
-      ? `<div class="svc-price svc-price-enquire">By enquiry</div>`
-      : `<div class="svc-options">${s.options.map(o =>
-          `<span class="svc-opt"><span class="svc-opt-label">${o.label}</span><span class="svc-opt-price">${priceAUD(o.price)}</span></span>`
-        ).join('')}</div>`;
-    // Her real photo heads the card so the sessions section is not a wall of
-    // type. Eager: these two are above the fold on a laptop.
-    const media = s.image ? `
-      <div class="svc-media">
-        <img src="${s.image}" alt="${s.imageAlt || ''}" loading="lazy" decoding="async"
-             onerror="this.parentElement.remove()">
-      </div>` : '';
-    // Her full description lives behind the toggle. Price + duration + Book
-    // stay outside it, always visible — they are the conversion path.
-    const detail = disclosure('About this session', paras(s.blurb, 'svc-blurb'), 'svc-disclose');
-    return `
-    <article class="svc-card" data-reveal>
-      <div class="svc-card-glow" aria-hidden="true"></div>
-      ${media}
-      <h3 class="svc-name">${s.name}</h3>
-      <p class="svc-modality">${s.modality}</p>
-      ${s.tagline ? `<p class="svc-tagline">${s.tagline}</p>` : ''}
-      ${detail}
-      ${priceRow}
-      <div class="svc-cta">
-        <a href="#book" class="btn ${s.enquireOnly ? 'btn-ghost' : 'btn-primary'}" data-book="${s.id}">${s.cta.label} <span class="arrow">→</span></a>
-        ${s.supportsRef ? `<a href="#${s.supportsRef}" class="svc-link">What it may support →</a>` : ''}
-      </div>
-    </article>`;
-  }).join('');
-}
-
-// Mindset coaching is an INCLUSION, not a service. Hidden if she ever removes it.
-// Inclusion panels (mindset coaching, sage clearing...). Same honest-empty-state
-// rule as #shop: no data, no section. Multi-paragraph blurbs go through paras()
-// so Karine's own paragraph breaks survive.
-function renderInclusions() {
-  const list = content.inclusions || [];
-  const mount = $('#inclusions');
-  if (!mount) return;
-  if (!list.length) { mount.hidden = true; mount.innerHTML = ''; return; }
-  mount.hidden = false;
-  mount.innerHTML = list.map(c => panelHtml(c)).join('');
-}
-
-// Shared panel markup for the inclusion-style blocks (mindset coaching, sage
-// cleansing, psychic parties, expos). An optional real photo sits beside the
-// copy, and a long blurb can be folded behind a disclosure button.
-function panelHtml(c) {
-  const body = paras(c.blurb, 'inclusion-p');
-  const copy = c.collapsible
-    ? disclosure(`Read about ${c.title}`, body, 'inclusion-disclose')
-    : `<div>${body}</div>`;
-  // The media block is OPTIONAL: a panel with neither `video` nor `image`
-  // (mindset coaching) renders as a plain single-column panel, untouched.
-  // A `video` panel is deliberately narrower than a photo panel — see the
-  // .inclusion.has-video rule. Reduced motion gets the poster as a still and
-  // no video element is ever created, exactly like the hero.
-  let media = '';
-  if (c.video) {
-    media = REDUCED
-      ? `<div class="inclusion-media inclusion-media--video">
-           <img src="${c.poster}" alt="${c.videoAlt || ''}" decoding="async"
-                onerror="this.parentElement.remove()">
-         </div>`
-      : `<div class="inclusion-media inclusion-media--video"
-              data-inclusion-video="${c.video}"
-              data-poster="${c.poster || ''}"
-              data-label="${c.videoAlt || ''}"></div>`;
-  } else if (c.image) {
-    media = `
-    <div class="inclusion-media">
-      <img src="${c.image}" alt="${c.imageAlt || ''}" loading="lazy" decoding="async"
-           onerror="this.parentElement.remove()">
-    </div>`;
-  }
-  const hasMedia = !!(c.video || c.image);
-  // `images[]` is the OTHER media shape: a full-width row of uncropped photos
-  // under the copy, instead of one cropped photo in a side column. The expos
-  // panel uses it because its shots are portrait and `.inclusion-media`'s
-  // object-fit: cover would slice Karine out of both. Same rules as the
-  // atmosphere grid: natural height, nothing cropped, honest empty state if a
-  // file 404s (the figure removes itself, and an empty row collapses).
-  const gallery = (Array.isArray(c.images) && c.images.length)
-    ? `<div class="inclusion-gallery">${c.images.map(im => `
-        <figure class="inclusion-shot">
-          <img src="${im.src}" alt="${im.alt || ''}" loading="lazy" decoding="async"
-               onerror="this.parentElement.remove()">
-        </figure>`).join('')}</div>`
-    : '';
-  return `
-    <aside class="inclusion${hasMedia ? ' has-media' : ''}${c.video ? ' has-video' : ''}" data-reveal>
-      ${media}
-      <div class="inclusion-body">
-        ${c.eyebrow ? `<p class="eyebrow"><span class="dot"></span> ${c.eyebrow}</p>` : ''}
-        <h3 class="inclusion-title">${c.title}</h3>
-        ${c.emotional ? `<p class="inclusion-emotional">${c.emotional}</p>` : ''}
-        ${copy}
-        ${gallery}
-      </div>
-    </aside>`;
-}
-
-function renderReikiSupports() {
-  const r = content.reikiSupports;
-  $('#supportsEyebrow').innerHTML = `<span class="dot"></span> ${r.eyebrow}`;
-  $('#supportsTitle').innerHTML = r.emotional;   // emotional foil line as the heading
-  $('#supportsTitle').dataset.split = 'skip';    // not a word-split heading
-  $('#supportsTitle').classList.remove('split');
-  $('#supportsTitle').classList.add('foil-line');
-  $('#supportsNote').textContent = r.note;
-  $('#supportsGrid').innerHTML = r.items.map(it =>
-    `<li class="support-chip" data-reveal>${it}</li>`
-  ).join('');
-}
-
-function renderJourney() {
-  const j = content.journey;
-  $('#journeyEyebrow').innerHTML = `<span class="dot"></span> ${j.eyebrow}`;
-  $('#journeyTitle').innerHTML = j.emotional;
-  $('#journeyTitle').dataset.split = 'skip';
-  $('#journeyTitle').classList.remove('split');
-  $('#journeyTitle').classList.add('foil-line');
-
-  $('#journeyTrack').innerHTML = j.steps.map(s => `
-    <article class="journey-card" data-reveal>
-      <div class="journey-step">${s.step}</div>
-      <h3 class="journey-card-title">${s.title}</h3>
-      <p class="journey-card-body">${s.body}</p>
-    </article>
-  `).join('');
-
-  $('#journeyModes').innerHTML = j.modes.map(m => `
-    <div class="mode-card" data-reveal>
-      <span class="mode-glyph">${GLYPHS[m.glyph] || ''}</span>
-      <div>
-        <h4 class="mode-title">${m.title}</h4>
-        <p class="mode-body">${m.body}</p>
-      </div>
-    </div>
-  `).join('');
-}
-
-// ---- SHOP: checkoutUrl-or-SMS, price from single source, hide if empty ----
-function shopSms(p) {
-  const priceStr = p.price ? ` (${priceAUD(p.price)})` : '';
-  const body = encodeURIComponent(
-    `Hi Karine! I'd like to order the ${p.name} pendulum${priceStr}. My name: , Delivery postcode: `
-  );
-  return `${content.booking.smsHref}?&body=${body}`;
-}
-function productBuyHref(p)  { return p.checkoutUrl ? p.checkoutUrl : shopSms(p); }
-function productBuyLabel(p) { return p.soldOut ? 'Sold out' : (p.checkoutUrl ? 'Add to cart' : 'Order by text'); }
-
-function renderShop() {
-  const s = content.shop;
-  const section = $('#shop');
-  if (!s || !Array.isArray(s.products) || s.products.length === 0) {
-    section.hidden = true;                       // honest: no placeholders, hide until real products exist
-    return;
-  }
-  section.hidden = false;
-  $('#shopEyebrow').innerHTML = `<span class="dot"></span> ${s.eyebrow}`;
-  $('#shopTitle').innerHTML = s.emotional;
-  $('#shopTitle').dataset.split = 'skip';
-  $('#shopTitle').classList.remove('split');
-  $('#shopTitle').classList.add('foil-line');
-  $('#shopNote').textContent = s.note;
-
-  $('#shopGrid').innerHTML = s.products.map(p => {
-    const href = productBuyHref(p);
-    const isCart = !!p.checkoutUrl;
-    // The "Prefer email?" fallback was removed 2026-08-10 at Karine's request.
-    // Orders are SMS-first; her phone number is on every card's button.
-    return `
-    <article class="pendulum-card" data-reveal>
-      <div class="pendulum-media">
-        <img src="${p.image}" alt="${p.alt}" loading="lazy" onerror="this.parentElement.style.background='var(--surface-3)';this.remove()">
-        ${p.soldOut ? `<span class="pendulum-flag">Sold out</span>` : ''}
-      </div>
-      <h3 class="pendulum-name">${p.name}</h3>
-      ${p.material ? `<p class="pendulum-material">${p.material}</p>` : ''}
-      ${p.blurb ? `<p class="pendulum-blurb">${p.blurb}</p>` : ''}
-      ${p.price ? `<div class="pendulum-price" data-price="${p.id}">${currencyAU(p.price)} <small>AUD</small></div>` : `<div class="pendulum-price pendulum-price-enquire">Enquire to order</div>`}
-      <a class="btn ${p.soldOut ? 'btn-ghost is-disabled' : 'btn-primary'}" href="${p.soldOut ? '#book' : href}"${isCart ? ' rel="nofollow"' : ''}${p.soldOut ? ' aria-disabled="true"' : ''}>${productBuyLabel(p)} <span class="arrow">→</span></a>
-    </article>`;
-  }).join('');
-}
-
-// ---- ATMOSPHERE / GALLERY: real photos only, hide if empty ----
-function renderGallery() {
-  const g = content.gallery;
-  const section = $('#atmosphere');
-  if (!g || !Array.isArray(g.items) || g.items.length === 0) {
-    section.hidden = true;
-    return;
-  }
-  section.hidden = false;
-  $('#atmosphereEyebrow').innerHTML = `<span class="dot"></span> ${g.eyebrow}`;
-  $('#atmosphereTitle').innerHTML = g.emotional;
-  $('#atmosphereTitle').dataset.split = 'skip';
-  $('#atmosphereTitle').classList.remove('split');
-  $('#atmosphereTitle').classList.add('foil-line');
-  $('#atmosphereNote').textContent = g.note;
-  // No more `wide` / `tall` span classes: the grid is now a masonry column
-  // layout and every tile takes the photo's own height, so nothing is cropped.
-  // The old fixed 240px row + object-fit:cover was slicing her portrait shots
-  // roughly in half on a laptop (see the 2026-08-10 fix).
-  $('#atmosphereGrid').innerHTML = g.items.map(it => {
-    const cat = (g.categories || []).find(c => c.id === it.category);
-    return `
-      <figure class="atmosphere-tile" data-reveal>
-        <img src="${it.src}" alt="${it.alt}" loading="lazy" decoding="async" onerror="this.parentElement.remove()">
-        ${cat ? `<figcaption class="tag">${cat.label}</figcaption>` : ''}
-      </figure>`;
-  }).join('');
-}
-
-// ---- GATHERINGS: psychic parties + psychic expos ----
-// The two ways to meet Karine outside a private one-to-one session. Neither is
-// priced or separately bookable, so the only action is an enquiry text.
-// Same honest-empty-state rule as #shop: no items, no section.
-function renderGatherings() {
-  const section = $('#gatherings');
-  if (!section) return;
-  const g = content.gatherings;
-  const items = (g && Array.isArray(g.items)) ? g.items : [];
-  if (!items.length) { section.hidden = true; return; }
-  section.hidden = false;
-  $('#gatheringsEyebrow').innerHTML = `<span class="dot"></span> ${g.eyebrow}`;
-  const title = $('#gatheringsTitle');
-  title.innerHTML = g.emotional;
-  title.dataset.split = 'skip';
-  title.classList.remove('split');
-  title.classList.add('foil-line');
-  $('#gatheringsPanels').innerHTML = items.map(it => panelHtml(it)).join('');
-  const cta = $('#gatheringsCta');
-  cta.innerHTML = (g.cta && g.cta.label)
-    ? `<a class="btn btn-primary" href="${bookingSms(g.cta.intro)}">${g.cta.label} <span class="arrow">→</span></a>`
-    : '';
-}
-
-// ---- GIFT VOUCHERS ----
-// Denominations are her REAL session prices, plus a free amount. There is no
-// payment processing on this site, so the only action is a pre-filled SMS,
-// exactly like the pendulum shop. Nothing is ever "purchased" here and there
-// is no fake success state. The card on the left is a live preview of the
-// voucher she sends, so "show an example of it" is answered literally.
-function renderVouchers() {
-  const section = $('#vouchers');
-  if (!section) return;
-  const v = content.vouchers;
-  const opts = (v && Array.isArray(v.options)) ? v.options : [];
-  if (!v || !opts.length) { section.hidden = true; return; }   // honest empty state
-  section.hidden = false;
-
-  $('#vouchersEyebrow').innerHTML = `<span class="dot"></span> ${v.eyebrow}`;
-  const title = $('#vouchersTitle');
-  title.innerHTML = v.emotional;
-  title.dataset.split = 'skip';
-  title.classList.remove('split');
-  title.classList.add('foil-line');
-  $('#vouchersNote').textContent = v.note;
-  $('#voucherKicker').textContent = v.preview.kicker;
-  $('#voucherFoot').textContent = v.preview.foot;
-  $('#voucherPaymentNote').textContent = v.paymentNote;
-  $('#voucherCaption').textContent = 'An example of the voucher Karine sends through.';
-  if (v.custom && v.custom.hint) $('#voucherCustomHint').textContent = v.custom.hint;
-
-  // ⚖️ VALIDITY ON THE CARD. The example is dated today, because that is what a
-  // voucher bought today would actually say. Both dates are printed: the ACL
-  // wants the expiry displayed prominently, and where validity is expressed as
-  // a period ("3 years") the issue date has to be there as well so the holder
-  // can work the expiry out. `validityYears` is the single source of the term.
-  const years = Number(v.validityYears) || 3;
-  const issued = new Date();
-  const expires = new Date(issued.getFullYear() + years, issued.getMonth(), issued.getDate());
-  const longDate = (d) => d.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
-  const validity = $('#voucherValidity');
-  if (validity) {
-    validity.innerHTML =
-      `<span class="voucher-validity-row"><span class="voucher-validity-label">${v.preview.issuedLabel}</span> ${longDate(issued)}</span>` +
-      `<span class="voucher-validity-row"><span class="voucher-validity-label">${v.preview.expiresLabel}</span> ${longDate(expires)}</span>`;
-  }
-
-  // ⚖️ The short terms. Rendered from content so the wording lives in one file.
-  // ⚠️ The change-of-mind line must keep its ACL sentence — see content.js.
-  const termsHost = $('#voucherTerms');
-  const termsList = (v.terms && v.terms.length) ? v.terms : [];
-  if (termsHost) {
-    termsHost.hidden = !termsList.length;
-    if (termsList.length) {
-      const link = v.termsLink
-        ? `<p class="voucher-terms-link"><a href="${v.termsLink.href}">${v.termsLink.label}</a></p>`
-        : '';
-      termsHost.innerHTML =
-        `<h3 class="voucher-terms-title">${v.termsHeading || 'The fine print'}</h3>` +
-        `<ul class="voucher-terms-list">${termsList.map(t => `<li>${t}</li>`).join('')}</ul>` +
-        link;
-    }
-  }
-
-  const all = opts.concat(v.custom ? [Object.assign({ isCustom: true, amount: null }, v.custom)] : []);
-  $('#voucherOptions').innerHTML = all.map((o, i) => `
-    <label class="bk-session${i === 0 ? ' is-selected' : ''}">
-      <input type="radio" name="voucher" value="${o.id}" data-custom="${!!o.isCustom}" ${i === 0 ? 'checked' : ''}>
-      <span class="bk-session-main">
-        <span class="bk-session-title">${o.label}</span>
-        <span class="bk-session-dur">${o.detail}</span>
-      </span>
-      <span class="bk-session-price">${o.amount ? priceAUD(o.amount) : 'You choose'}</span>
-    </label>`).join('');
+// ---- GIFT VOUCHERS: the card and the button follow what is chosen and typed ----
+function wireVouchers() {
+  const all = voucherChoices(content);
+  if (!all.length || !$('#vouchers')) return;
+  applyOps([voucherValidity(content, new Date())]);
 
   const wrap = $('#voucherOptions');
   const customField = $('#voucherCustomField');
   const customInput = $('#voucherAmountInput');
   const forInput = $('#voucherFor');
   const fromInput = $('#voucherFrom');
-  const cta = $('#voucherCta');
-  const p = v.preview;
 
   function chosen() {
     const sel = wrap.querySelector('input[name="voucher"]:checked');
@@ -665,171 +270,21 @@ function renderVouchers() {
     const n = parseInt(String(customInput.value).replace(/[^0-9]/g, ''), 10);
     return Number.isFinite(n) && n > 0 ? n : null;
   }
-
   function update() {
     const o = chosen();
-    const isCustom = !!o.isCustom;
     $$('.bk-session', wrap).forEach(l => l.classList.toggle('is-selected', !!l.querySelector('input:checked')));
-    customField.hidden = !isCustom;
-    const amount = isCustom ? customAmount() : o.amount;
-
-    $('#voucherAmount').textContent = amount ? priceAUD(amount) : '$ —';
-    $('#voucherDetail').textContent = o.detail;
-    const to = forInput.value.trim();
-    const from = fromInput.value.trim();
-    $('#voucherLines').innerHTML = `
-      <span class="voucher-line"><span class="voucher-line-label">${p.forLabel}</span><span class="voucher-line-value${to ? '' : ' is-blank'}">${to || p.forPlaceholder}</span></span>
-      <span class="voucher-line"><span class="voucher-line-label">${p.fromLabel}</span><span class="voucher-line-value${from ? '' : ' is-blank'}">${from || p.fromPlaceholder}</span></span>`;
-
-    // The label never claims an amount the visitor has not chosen.
-    cta.innerHTML = `${v.cta.label}${amount ? ` · ${priceAUD(amount)}` : ''} <span class="arrow">→</span>`;
-    const bits = [`I'd like to order a gift voucher: ${o.label}${amount ? ` (${priceAUD(amount)})` : ''}.`];
-    if (to) bits.push(`It's for ${to}.`);
-    if (from) bits.push(`It's from ${from}.`);
-    cta.href = bookingSms(bits.join(' '));
+    customField.hidden = !o.isCustom;
+    applyOps(voucherView(content, o, {
+      amount: o.isCustom ? customAmount() : o.amount,
+      to: forInput.value.trim(),
+      from: fromInput.value.trim()
+    }));
   }
 
   wrap.addEventListener('change', update);
   [customInput, forInput, fromInput].forEach(el => el.addEventListener('input', update));
-  update();
-}
-
-// Where a review was publicly left, in this site's own words. `direct` (private
-// feedback sent to Karine) deliberately has NO entry, so it gets no source line.
-// Anything unrecognised gets no line either, rather than printing a raw key at a visitor.
-const VOICE_SOURCES = {
-  google: 'Publicly shared on her Google Business Profile',
-  facebook: 'Publicly shared on her Facebook page',
-  instagram: 'Publicly shared on her Instagram'
-};
-// Private feedback is ALWAYS shown anonymously, whatever was typed as the author.
-// That is the policy her own intro copy describes, enforced here rather than trusted.
-const VOICE_ANON = 'A recent client';
-
-// One review card. Built with createElement + textContent, not an innerHTML template:
-// since 2026-12-08 these words can come from her content portal (and from reviews
-// imported from Google), and text that can never be parsed as markup is a stronger
-// guarantee than a server that promises to have stripped it. The DOM it produces is
-// the same structure the old template made, class for class.
-function voiceCard(q, i) {
-  const el = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
-  const card = el('article', 'voice-card is-clamped');
-  card.setAttribute('data-reveal', '');
-
-  const mark = el('span', 'voice-quote-mark', '“');
-  mark.setAttribute('aria-hidden', 'true');
-  card.appendChild(mark);
-
-  // Her reviewers write in paragraphs too: split on blank lines exactly as paras() does.
-  const quote = el('div', 'voice-quote');
-  quote.id = `voiceQuote${i}`;
-  String(q.quote || '').split(/\n{2,}/).forEach(t => quote.appendChild(el('p', 'voice-quote-p', t.trim())));
-  card.appendChild(quote);
-
-  const more = el('button', 'voice-more');
-  more.type = 'button';
-  more.setAttribute('aria-expanded', 'false');
-  more.setAttribute('aria-controls', quote.id);
-  more.appendChild(el('span', 'voice-more-label', 'Read the rest'));
-  const chev = el('span', 'voice-more-chev');
-  chev.setAttribute('aria-hidden', 'true');
-  more.appendChild(chev);
-  card.appendChild(more);
-
-  const isPrivate = q.source === 'direct';
-  const meta = el('div', 'voice-meta');
-  meta.appendChild(el('span', 'voice-name', isPrivate ? VOICE_ANON : q.author));
-  if (q.service) meta.appendChild(el('span', 'voice-service', q.service));
-  const sourceLine = isPrivate ? '' : (VOICE_SOURCES[q.source] || '');
-  if (sourceLine) {
-    const src = el('span', 'voice-source');
-    const dot = el('span', 'voice-source-dot');
-    dot.setAttribute('aria-hidden', 'true');
-    src.appendChild(dot);
-    src.appendChild(document.createTextNode(sourceLine));
-    meta.appendChild(src);
-  }
-  card.appendChild(meta);
-  return card;
-}
-
-function renderVoices() {
-  const t = content.testimonials;
-  const section = $('#voices');
-  // `quotes` is the ONE list of reviews shown in the rail (2026-12-08). The featured
-  // reflection up top and the held-back review live in their own keys (`featured`,
-  // `heldBack`), so neither can repeat here or be published from here.
-  // Belt and braces: an entry whose author is still a CONFIRM placeholder is skipped
-  // (same rule renderSchema() uses for CONFIRM URLs). We will not invent an
-  // attribution, and we will not pass a named public review off as anonymous.
-  const gridItems = ((t && Array.isArray(t.quotes)) ? t.quotes : [])
-    .filter(q => q && q.quote && q.author && !/CONFIRM/.test(q.author));
-  const proofPoints = (t && Array.isArray(t.proofPoints)) ? t.proofPoints : [];
-  const hasReal = gridItems.length > 0;
-  // Honest empty state: nothing real to show and no proof points → no section.
-  if (!hasReal && proofPoints.length === 0) { section.hidden = true; return; }
-  section.hidden = false;
-  $('#voicesTitle').textContent = t.headline;
-  if (t.subhead) $("#voicesSubhead").textContent = t.subhead;
-  $("#voicesSub").innerHTML = paras(t.sub, "voices-sub-p");
-  if (hasReal) {
-    // Her reviewers write in paragraphs too, so quotes go through paras().
-    // The container is a <div> because paras() emits <p> (no <p> inside <p>).
-    //
-    // ATTRIBUTION (2026-08-10, kept 2026-12-08): these quotes are a MIX and the
-    // difference is shown, not hidden. A review the person chose to publish
-    // themselves (source google / facebook / instagram) carries a name AND a quiet
-    // source line. Private feedback sent to her (source direct) stays
-    // "A recent client" and gets NO source line. That is exactly the policy
-    // Karine describes in her own intro copy above the grid.
-    //
-    // Every card renders `is-clamped` + a Read-the-rest button; initVoiceClamp()
-    // then MEASURES and strips the class off any quote that already fits, so the
-    // button only ever appears where words are actually hidden.
-    $('#voicesGrid').replaceChildren(...gridItems.map(voiceCard));
-  } else {
-    // Honest proof points until real quotes are supplied.
-    $('#voicesGrid').innerHTML = proofPoints.map(p => `
-      <article class="voice-card voice-proof" data-reveal>
-        <div class="voice-metric">${p.metric}</div>
-        <div class="voice-label">${p.label}</div>
-        <p class="voice-sub">${p.sub}</p>
-      </article>`).join('');
-  }
-  renderVoicesCta(t && t.reviewCta);
-}
-
-// LEAVE A GOOGLE REVIEW (2026-09-30). A plain outbound link to the "write a
-// review" form on her Google Business Profile — Google owns the form, the
-// rating and the moderation, so nothing is posted or stored here. Same CONFIRM
-// rule as everywhere else: no verified link, no button. Ghost style on purpose
-// so it never competes with the gold Book CTA.
-function renderVoicesCta(c) {
-  const slot = $('#voicesCta');
-  if (!slot) return;
-  const href = c && c.href;
-  if (!href || /CONFIRM/.test(href)) { slot.hidden = true; slot.innerHTML = ''; return; }
-  slot.hidden = false;
-  slot.innerHTML = `
-    <div class="voices-cta-inner" data-reveal>
-      ${c.lead ? `<p class="voices-cta-lead">${c.lead}</p>` : ''}
-      ${c.body ? paras(c.body, 'voices-cta-body') : ''}
-      <a class="btn btn-ghost voices-cta-btn" href="${href}" target="_blank" rel="noopener">
-        <svg class="g-mark" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-          <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4z"/>
-          <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/>
-          <path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14z"/>
-          <path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4.1 5.6-4.1z"/>
-        </svg>
-        ${c.label || 'Leave a Google review'} <span class="arrow">→</span><span class="voices-cta-sr">(opens Google in a new tab)</span>
-      </a>
-      ${c.note ? `<p class="voices-cta-note">${c.note}</p>` : ''}
-    </div>`;
+  // A reload can hand back what was typed before. By `pageshow` it has.
+  window.addEventListener('pageshow', update);
 }
 
 // ============================================================
@@ -879,202 +334,35 @@ function initVoiceClamp() {
   window.addEventListener('resize', measure, { passive: true });
 }
 
-function renderAbout() {
-  const a = content.about;
+function wirePortrait() {
   const img = $('#aboutPhoto');
-  img.src = a.photo;
-  img.alt = `${a.name}, ${a.role}`;
-  img.onerror = () => {
+  const missing = () => {
+    if (img.parentElement.classList.contains('is-empty')) return;
     img.style.display = 'none';
     img.parentElement.classList.add('is-empty');
     img.parentElement.insertAdjacentHTML('beforeend',
       `<span class="portrait-note">Portrait, supplied by Karine</span>`);
   };
-  if (a.eyebrow) $("#aboutEyebrow").textContent = a.eyebrow;
-  $("#aboutBio").innerHTML = paras(a.bio, "about-bio-p");
-  $('#aboutSig').textContent = a.signature;
-}
-
-function renderSacred() {
-  const s = content.sacredContent;
-  $('#sacredEyebrow').innerHTML = `<span class="dot"></span> ${s.eyebrow}`;
-  $('#sacredEmotional').innerHTML = s.emotional;
-  $('#sacredBody').textContent = s.body;
-  $('#sacredGrid').innerHTML = s.cards.map(c => `
-    <article class="sacred-card" data-reveal>
-      <span class="sacred-glyph">${GLYPHS[c.glyph] || GLYPHS.star}</span>
-      <h3 class="sacred-card-title">${c.title}</h3>
-      <p class="sacred-card-body">${c.body}</p>
-    </article>
-  `).join('');
-  $('#sacredSocials').innerHTML = content.socials.map(so => `
-    <a class="social-pill" href="${so.url}" target="_blank" rel="noopener">
-      <span class="social-glyph">${SOCIAL_ICONS[so.id] || ''}</span>
-      <span class="social-meta"><span class="social-label">${so.label}</span><span class="social-handle">${so.handle}</span></span>
-    </a>
-  `).join('');
-}
-
-const SOCIAL_ICONS = {
-  instagram: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/></svg>`,
-  facebook:  `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>`,
-  tiktok:    `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4c.5 2.5 2 4 4.5 4.3M16 4v9.5a4.5 4.5 0 1 1-4-4.47"/></svg>`
-};
-
-function renderFaq() {
-  $('#faqList').innerHTML = content.faq.map(f => `
-    <details class="faq-item" data-reveal>
-      <summary class="faq-q">${f.q}</summary>
-      <div class="faq-a">${f.a}</div>
-    </details>
-  `).join('');
-}
-
-function renderCta() {
-  const c = content.cta;
-  $('#ctaEyebrow').innerHTML = `<span class="dot"></span> ${c.eyebrow}`;
-  $('#ctaTitle').innerHTML = c.emotional;
-  $('#ctaTitle').classList.remove('split');
-  $('#ctaTitle').classList.add('foil-line');
-  $('#ctaTitle').dataset.split = 'done';
-  $('#ctaBody').textContent = c.body;
-  $('#ctaCtas').innerHTML = `
-    <a href="#book" class="btn btn-primary">Book a session <span class="arrow">→</span></a>
-    <a href="#services" class="btn btn-ghost">See the sessions</a>
-  `;
-}
-
-function renderContact() {
-  const b = content.booking;
-  const textHref = bookingSms("I'd like to book a session.");
-  // Two channels only. The Email channel was removed 2026-08-10 at Karine's
-  // request; the address it pointed at was a dead placeholder anyway.
-  const channels = [
-    { href: textHref, glyph: 'msg', label: 'Text Karine', value: b.phone },
-    { href: b.phoneHref, glyph: 'phone', label: 'Call direct', value: b.phone }
-  ];
-  const chGlyph = {
-    msg:   `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>`,
-    phone: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
-  };
-  $('#contactChannels').innerHTML = channels.map(c => `
-    <a class="channel" href="${c.href}">
-      <span class="channel-icon">${chGlyph[c.glyph]}</span>
-      <div class="channel-meta">
-        <span class="channel-label">${c.label}</span>
-        <span class="channel-value">${c.value}</span>
-      </div>
-    </a>
-  `).join('');
-  $('#formNote').textContent = b.responseTimeLabel;
-}
-
-function renderFooter() {
-  $('#footerBlurb').textContent =
-    "Intuitive psychic mediumship readings and Reiki healing. In person in Gilston, or online worldwide.";
-  $('#footerDirect').innerHTML = `
-    <li><a href="${bookingSms("I'd like to book a session.")}">Text Karine</a></li>
-    <li><a href="${content.booking.phoneHref}">${content.booking.phone}</a></li>
-  `;
-  $('#footerSocials').innerHTML = content.socials.map(so =>
-    `<li><a href="${so.url}" target="_blank" rel="noopener">${so.label}</a></li>`
-  ).join('');
-  $('#footerCopy').textContent = `© ${new Date().getFullYear()} ${content.brand.name}${content.brand.abn ? ` · ABN ${content.brand.abn}` : ''}`;
-  $('#footerRegion').textContent = content.brand.region;
-
-  // ⚖️ Privacy · Terms · Disclaimer. Quiet, in the bottom row, rendered from
-  // content.legal so index.html and the legal pages can never fall out of step.
-  // Hidden entirely if the legal block is ever removed (honest empty state).
-  const legalHost = $('#footerLegal');
-  const L = content.legal;
-  if (legalHost) {
-    const keys = (L && L.docs) ? (L.order || Object.keys(L.docs)).filter(k => L.docs[k]) : [];
-    legalHost.hidden = !keys.length;
-    legalHost.innerHTML = keys
-      .map(k => `<a href="${L.docs[k].slug}">${L.docs[k].navLabel}</a>`)
-      .join('');
-  }
-}
-
-function renderNav() {
-  $('#navBook').href = '#book';
-  $('#drawerBook').href = '#book';
-  $('#floatMsg').href = '#book';
-  // Remove Shop links when the shop has no real products yet.
-  const shopEmpty = !content.shop || !Array.isArray(content.shop.products) || content.shop.products.length === 0;
-  if (shopEmpty) $$('[data-nav="shop"]').forEach(a => a.remove());
-  // Same rule for gift vouchers: no denominations, no section, no link to it.
-  const vouchersEmpty = !content.vouchers || !Array.isArray(content.vouchers.options) || content.vouchers.options.length === 0;
-  if (vouchersEmpty) $$('[data-nav="vouchers"]').forEach(a => (a.closest('li') || a).remove());
-}
-
-function renderSchema() {
-  const b = content.brand;
-  const sameAs = content.socials.map(s => s.url).filter(u => u && !/CONFIRM/.test(u));
-  const business = { "@context": "https://schema.org", ...content.schema, sameAs };
-  const person = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: b.name,
-    jobTitle: "Psychic Medium and Reiki Healer",
-    url: content.schema.url,
-    worksFor: { "@type": "ProfessionalService", name: b.name },
-    sameAs
-  };
-  // Where a service is offered comes from its own `formats` in content.js, so Reiki is
-  // never described to search engines as online. The place names stay hers to edit.
-  const offered = (s, format) => !s.formats || s.formats.includes(format);
-  const services = content.services.map(s => ({
-    "@context": "https://schema.org",
-    "@type": "Service",
-    serviceType: s.name,
-    name: s.name,
-    description: s.blurb,
-    provider: { "@type": "ProfessionalService", name: b.name },
-    areaServed: [
-      ...(offered(s, 'in-person') ? [{ "@type": "Place", name: b.servesInPerson }] : []),
-      ...(offered(s, 'online') ? [{ "@type": "Place", name: b.servesOnline }] : [])
-    ],
-    ...(s.options && s.options.length ? {
-      offers: s.options.map(o => ({ "@type": "Offer", name: o.label, price: o.price, priceCurrency: "AUD" }))
-    } : {})
-  }));
-  const faq = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: content.faq.map(f => ({
-      "@type": "Question", name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a }
-    }))
-  };
-  $('#ldSchema').textContent = JSON.stringify([business, person, ...services, faq], null, 2);
+  img.addEventListener('error', missing);
+  if (img.src && img.complete && !img.naturalWidth && img.loading !== 'lazy') missing();
 }
 
 // ============================================================
 // INITIAL RENDER
+// Without the build's stamp, write the words into index.html here. With it they are
+// already there, and nothing below writes them again.
 // ============================================================
-renderHero();
-renderIntro();
-renderEarlyProof();
-renderServices();
-renderReikiSupports();
-renderInclusions();
-renderJourney();
-renderShop();
-renderGallery();
-renderGatherings();
-renderVouchers();
-renderVoices();
-renderAbout();
-renderSacred();
-renderComingSoon();
-renderFaq();
-renderCta();
-renderContact();
-renderBooking();
-renderFooter();
-renderNav();
-renderSchema();
+if (!PRERENDERED) {
+  applyOps(homeOps(content, { reduced: REDUCED, year: new Date().getFullYear() }));
+  $('#ldSchema').textContent = jsonLd(homeGraph(content));
+} else if (REDUCED) {
+  settleReduced();
+}
+refreshYear();
+mountHeroVideo();
+wirePortrait();
+wireVouchers();
+wireBooking();
 applySplits();
 initDisclosures();
 initInclusionVideos();
@@ -1408,146 +696,21 @@ function initMotes() {
 }
 
 // ============================================================
-// COMING SOON — recorded meditations + workshops
+// BOOKING BUILDER — session + format + days/times + focus, sent to Karine
 // ============================================================
-function renderComingSoon() {
-  const c = content.comingSoon;
-  const section = $('#comingSoon');
-  if (!c || !section) { if (section) section.hidden = true; return; }
-  $('#csEyebrow').innerHTML = `<span class="dot"></span> ${c.eyebrow}`;
-  $('#csEmotional').innerHTML = c.emotional;
-  $('#csGrid').innerHTML = c.items.map(it => `
-    <article class="cs-card" data-reveal>
-      <span class="cs-glyph">${GLYPHS[it.glyph] || GLYPHS.star}</span>
-      <h3 class="cs-title">${it.title}<span class="cs-badge">Coming soon</span></h3>
-      <p class="cs-body">${it.body}</p>
-    </article>`).join('');
-  $('#csCta').innerHTML = `<a href="${bookingSms(c.cta.intro)}" class="btn btn-ghost">${c.cta.label} <span class="arrow">→</span></a>`;
-}
-
-// ============================================================
-// BOOKING BUILDER — session + format + days/times + focus → pre-filled SMS
-// ============================================================
-function bookingSessions() {
-  const out = [];
-  content.services.forEach(s => {
-    const kind = s.id === 'reiki' ? 'Reiki healing' : (s.id === 'coaching' ? 'Mindset coaching' : 'Reading');
-    if (s.options && s.options.length) {
-      s.options.forEach(o => out.push({ id: `${s.id}-${o.price}`, serviceId: s.id, title: kind, duration: o.label, price: o.price, inPersonOnly: s.id === 'reiki' }));
-    } else {
-      out.push({ id: s.id, serviceId: s.id, title: kind, duration: '', price: null, enquire: true, inPersonOnly: false });
-    }
-  });
-  return out;
-}
 function sessionLabel(s) {
   if (!s) return 'a session';
-  return `${s.title}${s.duration ? ' · ' + s.duration : ''}${s.enquire || !s.price ? '' : ' (' + priceAUD(s.price) + ')'}`;
+  return `${s.title}${s.duration ? ' · ' + s.duration : ''}${s.enquire || !s.price ? '' : ' (' + priceAUD(content, s.price) + ')'}`;
 }
-function renderBooking() {
+function wireBooking() {
   const wrap = $('#bkSessions');
   const form = $('#bookingForm');
   if (!wrap || !form) return;
-  const sessions = bookingSessions();
-  wrap.innerHTML = sessions.map((s, i) => `
-    <label class="bk-session${i === 0 ? ' is-selected' : ''}">
-      <input type="radio" name="session" value="${s.id}" data-service="${s.serviceId}" data-inperson="${s.inPersonOnly}" ${i === 0 ? 'checked' : ''}>
-      <span class="bk-session-main">
-        <span class="bk-session-title">${s.title}</span>
-        ${s.duration ? `<span class="bk-session-dur">${s.duration}</span>` : ''}
-        ${s.inPersonOnly ? `<span class="bk-session-note">In person only</span>` : ''}
-      </span>
-      <span class="bk-session-price">${s.enquire || !s.price ? 'Enquire' : priceAUD(s.price)}</span>
-    </label>`).join('');
-
+  const sessions = bookingSessions(content);
   const b = content.booking;
-
-  // Platform choice — only relevant once Online is picked.
-  $('#bkPlatformOpts').innerHTML = (b.platforms || []).map((p, i) => `
-    <label class="bk-radio"><input type="radio" name="platform" value="${p}" ${i === 0 ? 'checked' : ''}><span>${p}</span></label>`).join('');
-
-  // Day × time-of-day grid. Karine asked for specific slots, not a free-text
-  // "Saturday morning" - she wants to see exactly which days suit.
-  $('#bkWhen').style.setProperty('--bk-parts', (b.dayParts || []).length);
-  $('#bkWhen').innerHTML = `
-    <div class="bk-when-head"><span></span>${(b.dayParts || []).map(p => `<span>${p}</span>`).join('')}</div>
-    ${(b.days || []).map(d => {
-      // A day is either a plain string (all parts) or { name, parts } when her
-      // real hours only cover some of them — weekends are afternoon-only.
-      const name = typeof d === 'string' ? d : d.name;
-      const open = typeof d === 'string' ? (b.dayParts || []) : (d.parts || []);
-      return `
-      <div class="bk-when-row">
-        <span class="bk-when-day">${name}</span>
-        ${(b.dayParts || []).map(p => open.includes(p) ? `
-          <label class="bk-slot">
-            <input type="checkbox" name="when" value="${name} ${p.toLowerCase()}" aria-label="${name} ${p.toLowerCase()}">
-            <span></span>
-          </label>` : `
-          <span class="bk-slot bk-slot--closed" aria-hidden="true"></span>`).join('')}
-      </div>`;
-    }).join('')}
-    ${b.hoursNote ? `<p class="bk-hours-note">${b.hoursNote}</p>` : ''}`;
-
-  $('#bkFocus').placeholder = b.focusPlaceholder || '';
-  $('#bkSelfie').textContent = b.selfieNote || '';
-  // APP 5 collection notice, rendered from content so it stays with the other copy.
-  const collectionEl = $('#bkCollection');
-  if (collectionEl) collectionEl.textContent = b.collectionNotice || '';
-
-  // ⭐ PAYMENT QUESTION — she was asking every enquirer by hand. Options carry
-  // an `inPersonOnly` flag; applySelection() below gates them on the format.
-  const payOpts = (b.payment && b.payment.options) || [];
-  const payField = $('#bkPayField');
-  if (payField) {
-    if (!payOpts.length) {
-      payField.hidden = true;
-    } else {
-      $('#bkPayLegend').textContent = b.payment.question || 'How would you like to pay?';
-      // Built with DOM APIs rather than innerHTML: the value lands in an
-      // ATTRIBUTE, and an unescaped quote there is exactly the bug class that
-      // bit the Content Studio before. Nothing here is ever parsed as HTML.
-      const payBox = $('#bkPayOpts');
-      payBox.textContent = '';
-      payOpts.forEach((o, i) => {
-        const label = document.createElement('label');
-        label.className = 'bk-radio';
-        const radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = 'payment';
-        radio.value = o.value;
-        radio.dataset.inperson = String(!!o.inPersonOnly);
-        radio.checked = i === 0;
-        const span = document.createElement('span');
-        span.textContent = o.value;
-        label.append(radio, span);
-        payBox.appendChild(label);
-      });
-      $('#bkPayHint').textContent = b.payment.hint || '';
-    }
-  }
-
-  // ⭐ PHOTO PICKER — labels only; the file handling is initPhotoPicker().
-  const ph = b.photo || {};
-  if ($('#bkPhotoField')) {
-    $('#bkPhotoLabel').textContent = ph.label || '';
-    $('#bkPhotoBtn').textContent = ph.chooseLabel || 'Choose a photo';
-    $('#bkPhotoChange').textContent = ph.changeLabel || 'Change';
-    $('#bkPhotoRemove').textContent = ph.removeLabel || 'Remove';
-    // Which note is true depends on whether this site uploads the photo (booking.sendPhoto,
-    // 2026-12-08). The old "stays on your phone" note is only ever shown when it does not.
-    $('#bkPhotoNote').textContent = (photoIsSent() ? ph.privacyNote : ph.privacyNoteNotSent) || '';
-  }
-
-  if (b.payment) {
-    $('#bkPayment').innerHTML = `
-      <h3>${b.payment.heading}</h3>
-      <ul>
-        <li>${b.payment.inPerson}</li>
-        <li>${b.payment.online}</li>
-        <li>${b.payment.methods}</li>
-      </ul>`;
-  }
+  // Off in the HTML until this runs. A Send pressed before then would make the browser
+  // submit the form by itself, putting a name and phone number in the page address.
+  form.querySelector('button[type="submit"]').disabled = false;
 
   const radios = $$('#bkFormat input');
   const online = radios.find(r => /Online/i.test(r.value));
@@ -1563,11 +726,11 @@ function renderBooking() {
       inperson.checked = true;
       online.disabled = true;
       online.closest('.bk-radio').classList.add('is-disabled');
-      hint.textContent = 'Reiki healing is held in person in Gilston only.';
+      hint.textContent = FORMAT_HINT.inPersonOnly;
     } else if (online) {
       online.disabled = false;
       online.closest('.bk-radio').classList.remove('is-disabled');
-      hint.textContent = 'Readings are available in person, or online worldwide.';
+      hint.textContent = FORMAT_HINT.both;
     }
     // Platform only matters for an online session.
     const isOnlineNow = !!(online && online.checked && !online.disabled);
@@ -1597,6 +760,7 @@ function renderBooking() {
   }
   wrap.addEventListener('change', applySelection);
   $('#bkFormat').addEventListener('change', applySelection);
+  window.addEventListener('pageshow', applySelection);   // a reload can hand back earlier choices
   applySelection();
 
   // Pre-select a session from the address, so another page can link straight to it:
@@ -1729,7 +893,7 @@ function renderBooking() {
       // No automatic second try: a request that timed out here may still have reached the
       // server, and sending it again could give her the same booking twice.
       if (content.booking.autoOpenMessages === false) {
-        const shrunkNow = (photoIsSent() && file) ? shrinkPhoto(file) : null;
+        const shrunkNow = (photoIsSent(content) && file) ? shrinkPhoto(file) : null;
         const reply = await postLeadFull(lead, 10000);
         const told = reply.ok && reply.ownerTexted === true;
         const sendingPhoto = !!(shrunkNow && reply.ok && reply.photoUpload);
@@ -1750,7 +914,7 @@ function renderBooking() {
       // line above has already launched the sms: link, so not even the decode can come between
       // the tap and the hand-off. It is local work: nothing is sent unless the server answers
       // the booking with an upload token, and the upload itself starts only after that answer.
-      const shrunk = (photoIsSent() && file) ? shrinkPhoto(file) : null;
+      const shrunk = (photoIsSent(content) && file) ? shrinkPhoto(file) : null;
       const opened = await handOff;
       const answer = await pending;
       const uploading = !!(shrunk && answer.ok && answer.photoUpload);
@@ -1922,14 +1086,6 @@ async function uploadPhoto(shrunk, token) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-// Does this site upload the chosen photo? Both switches, because the platform ties the upload
-// token to the stored booking details: with sendFullDetails off the form never says a photo is
-// coming, so no token should ever come back, and this makes sure none is ever used if one did.
-function photoIsSent() {
-  const b = content.booking || {};
-  return b.sendFullDetails === true && b.sendPhoto === true;
 }
 
 // The first `n` characters of a typed answer, counted the way a person counts them.
@@ -2386,7 +1542,7 @@ function initOutcomePanel(photo) {
 // ============================================================
 function initScrollPendulum() {
   const host = $('#welcome');
-  if (!host || REDUCED || !window.gsap) return;
+  if (!host || REDUCED || !window.gsap || $('.swing', host)) return;
 
   const wrap = document.createElement('div');
   wrap.className = 'swing';
@@ -2440,7 +1596,7 @@ function initScrollPendulum() {
 // A gold sun that rises as you journey down the page.
 // ============================================================
 function initSunDial() {
-  if (!FX) return;
+  if (!FX || $('.sun-dial')) return;
   const dial = document.createElement('div');
   dial.className = 'sun-dial'; dial.setAttribute('aria-hidden', 'true');
   dial.innerHTML = '<div class="sun-disc"><div class="sun-shadow"></div></div>';
@@ -2466,7 +1622,7 @@ function initSunDial() {
 // ============================================================
 function initConstellation() {
   const cta = $('#cta');
-  if (!cta) return;
+  if (!cta || $('.constellation', cta)) return;
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'constellation');

@@ -1,0 +1,60 @@
+# Builds the site and puts it live on every push to main. That includes every time Karine
+# publishes from her dashboard, which then waits up to 240 seconds to see her change live,
+# so keep this short: no installs, no browser tests.
+#
+# It only deploys once Settings > Pages > Source says "GitHub Actions". Until then it
+# builds, checks and stops, and the site is still served straight from the branch.
+name: Build and deploy the site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One at a time. A newer push replaces any run still waiting, so the newest commit is
+# always the last one deployed. A deploy already under way is left to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    # Its own Node 20+ is used as it is, which saves a setup step.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history: the sitemap dates come from it
+
+      - name: Build
+        run: node build.mjs
+
+      - name: Check
+        run: node tools/checks/build_check.mjs
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      - name: Is Pages set to deploy from Actions?
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Holds back only on a clear "legacy". If the question itself fails, deploy.
+        run: |
+          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type || echo unknown)
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+          if [ "$type" = legacy ]; then echo "::notice::Built and checked, not deployed. Pages still serves the branch."; fi
+
+      - uses: actions/deploy-pages@v5
+        id: deploy
+        if: steps.source.outputs.type != 'legacy'

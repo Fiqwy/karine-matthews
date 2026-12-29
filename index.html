@@ -37,6 +37,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+  <!-- With JavaScript off nothing below would ever lift the opening cover, and these
+       controls would do nothing. The words they fold away are open instead (styles.css
+       only folds under .has-js). -->
+  <noscript><style>.overture, .burger, .rail-controls, .disclose-toggle, .booking-form { display: none !important; }</style></noscript>
+
   <!-- Favicon — crescent moon in candlelight gold on a deep warm field -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B1D10'/%3E%3Cpath d='M20.5 21a7 7 0 1 1-4.2-12.9 8 8 0 1 0 4.2 12.9z' fill='%23E8C583'/%3E%3Ccircle cx='22' cy='10' r='1.3' fill='%23C0764E'/%3E%3C/svg%3E">
 </head>
@@ -106,15 +111,15 @@
       <canvas class="hero-motes" id="heroMotes" aria-hidden="true"></canvas>
 
 
-      <!-- The hero copy is rendered here as well as by the render in content.client.js, and
-           the two are byte-identical: this markup was captured FROM the rendered page rather
-           than retyped, so the words wrap exactly as they did.
+      <!-- The hero copy is written here as well as by render/home.js. This copy was captured
+           FROM the rendered page rather than retyped, so the words wrap exactly as they did.
            Reason: these elements shipped empty and were filled after the scripts ran, so on a
            real phone the block grew from nothing after first paint and carried the whole hero
            with it. Measured 0.217 Cumulative Layout Shift on mobile against Google's 0.1
            threshold, and it is the jump you feel under your thumb while reading.
-           The render still runs and still overwrites every one of these, so nothing about
-           editing the copy changes. This only means the space is reserved at first paint. -->
+           Both the browser render and build.mjs overwrite every one of these, so nothing
+           about editing the copy changes. It only matters to this unbuilt file, where it
+           reserves the space at first paint. -->
       <div class="container hero-content" id="heroContent">
         <p class="hero-kicker" id="heroKicker">Welcome to</p>
         <h1 class="hero-title split" id="heroTitle"><span class="line"><span class="split-word" style="--i: 0;"><span>Reconnect</span></span> <span class="split-word" style="--i: 1;"><span>with</span></span></span><span class="line"><span class="split-word" style="--i: 0;"><span><em>Karine S. Matthews</em></span></span></span></h1>
@@ -453,6 +458,8 @@
           <h2 class="split">Let's find a time that feels <em>right.</em></h2>
           <p>Choose what you feel drawn to below, then press send and your whole booking comes straight to me. I read every message myself and reply with the times I have open. Prefer to simply call or message instead? My details are right here.</p>
         </div>
+        <!-- Shown until script.js is running, so it is all a visitor without JavaScript sees here -->
+        <p class="bk-nojs">This booking form needs JavaScript, which is off or did not load. Please text or call me instead. My details are right here.</p>
         <div class="booking-grid">
           <form class="booking-form" id="bookingForm" novalidate>
             <fieldset class="bk-field">
@@ -522,7 +529,7 @@
               </div>
             </fieldset>
             <div class="form-submit">
-              <button type="submit" class="btn btn-primary">Send my booking request <span class="arrow">→</span></button>
+              <button type="submit" class="btn btn-primary" disabled>Send my booking request <span class="arrow">→</span></button>
               <!-- Shown when a required detail is missing. The form is `novalidate`, so
                    nothing else enforces `required` on the name and phone fields. -->
               <p class="bk-error" id="bkError" role="alert" hidden></p>
