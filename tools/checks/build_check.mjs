@@ -7,7 +7,7 @@
 // ⚠️ This also runs every time Karine publishes from her dashboard, so nothing she can
 // type or remove there may ever fail it. Anything traced to her own content is a WARNING.
 // ============================================================
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -29,7 +29,7 @@ const isHers = (text) => hers.includes(text) || hers.includes(JSON.stringify(tex
 
 // ---- 1. Only what is meant to be public ----
 const ALLOWED = [
-  /^(index|404|privacy|terms|disclaimer)\.html$/, /^google[0-9a-f]+\.html$/, /^[a-z0-9-]+(\/[a-z0-9-]+)*\/index\.html$/,
+  /^(index|404|privacy|terms|disclaimer)\.html$/, /^google[0-9a-f]+\.html$/, /^[0-9a-f]{32}\.txt$/, /^[a-z0-9-]+(\/[a-z0-9-]+)*\/index\.html$/,
   /^(analytics|script|legal|page|voucher-page|content|content\.client|sw)\.js$/, /^(render|vendor)\/[\w.-]+\.js$/,
   /^(styles\.css|robots\.txt|sitemap\.xml|CNAME)$/, /^assets\/([\w-][\w.-]*\/)*[\w-][\w.-]*\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i
 ];
@@ -112,6 +112,7 @@ for (const f of pages) {
   // Links and files.
   const refs = [...h.matchAll(/\s(href|src|poster|data-inclusion-video|data-poster)="([^"]*)"/g)].map(m => [m[1], decode(m[2])]);
   refs.push(...[...h.matchAll(/url\(&quot;([^&]*)&quot;\)/g)].map(m => ['background', m[1]]));
+  refs.push(...[...h.matchAll(/\ssrcset="([^"]*)"/g)].flatMap(m => m[1].split(', ').map(x => ['srcset', x.split(' ')[0]])));
   refs.filter(([, r]) => r !== '' && !/^[a-z][a-z0-9+.-]*:/i.test(r)).forEach(([k, r]) => checkFile(f, r, k));
   refs.filter(([k, r]) => (k === 'src' || k === 'href') && /\.(js|css)(\?|$)/.test(r) && !/^https?:/.test(r))
     .forEach(([, r]) => ok(/\?v=[0-9a-f]{10}$/.test(r), `${f}: ${r} has no version`));
@@ -122,8 +123,19 @@ for (const f of pages) {
   // Every page can be reached from every other one by a plain link.
   if (indexable) pages.filter(o => o !== '404.html' && o !== f).forEach(o =>
     ok(refs.some(([k, r]) => k === 'href' && !r.includes(':') && landing(f, r) === o), `${f}: no plain link to ${o}`));
-  [...h.matchAll(/<img\b[^>]*>/g)].map(m => m[0]).filter(i => !i.includes('bkPhotoThumb'))
-    .forEach(i => { if (!/\salt="[^"]+"/.test(i)) warn(`${f}: a photo has no description: ${i.slice(0, 80)}`); });
+  // Photos: described, sized, and never one big file for every screen. A photo she uploaded has
+  // no smaller copies and may have no size here, so for those this only warns.
+  for (const [img] of h.matchAll(/<img\b[^>]*>/g)) {
+    if (img.includes('bkPhotoThumb')) continue;                         // the visitor's own, chosen in the form
+    const src = decode((img.match(/\ssrc="([^"]*)"/) || [])[1] || '');
+    const say = isHers(src.replace(/^(\.\.\/)+/, '')) && !/\swidth="/.test(img) ? (good, m) => { if (!good) warn(m); } : ok;
+    say(/\swidth="\d+"/.test(img) && /\sheight="\d+"/.test(img), `${f}: ${src} has no width and height`);
+    if (!/\salt="[^"]+"/.test(img)) warn(`${f}: ${src} has no description`);
+    const file = landing(f, src);
+    if (!files.includes(file)) continue;                                // reported with the links
+    const small = [...img.matchAll(/([^\s",]+) \d+w/g)].map(m => statSync(join(DIST, landing(f, m[1]))).size);
+    say(statSync(join(DIST, file)).size < 130000 || small.some(x => x < 60000), `${f}: ${src} is heavy and has no smaller copy`);
+  }
 
   // Structured data.
   const blocks = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
@@ -168,8 +180,19 @@ files.filter(f => f.endsWith('.js') && !f.startsWith('vendor/')).forEach(f => {
     ok(/\?v=[0-9a-f]{10}$/.test(m[1]), `${f}: import ${m[1]} has no version`);
   }
 });
-[content.hero.video, content.hero.poster, ...[...read('script.js').matchAll(/src="(assets\/[^"$]+)"/g)].map(m => m[1])]
+[content.hero.video, content.hero.videoPhone, content.hero.poster, ...[...read('script.js').matchAll(/src="(assets\/[^"$]+)"/g)].map(m => m[1])]
   .filter(Boolean).forEach(a => checkFile('index.html', a, 'script asset'));
+
+// The phone film is there, used, and worth having.
+ok(!!content.hero.videoPhone && read('script.js').includes('h.videoPhone'), 'The phone film is not used');
+ok(statSync(join(DIST, content.hero.videoPhone)).size < 1000000, 'The phone film is over 1 MB');
+
+// IndexNow: one key, holding its own name, sent by the workflow after a deploy that worked.
+const keys = files.filter(f => /^[0-9a-f]{32}\.txt$/.test(f));
+ok(keys.length === 1 && read(keys[0]).trim() === keys[0].slice(0, -4), 'The IndexNow key file is missing or does not hold its own name');
+const flow = readFileSync(join(ROOT, '.github/workflows/pages.yml'), 'utf8');
+const ping = flow.slice(flow.indexOf('actions/deploy-pages'));
+ok(/if: steps\.deploy\.outcome == 'success'\n\s+continue-on-error: true\n\s+run: node tools\/build\/indexnow\.mjs/.test(ping), 'The IndexNow step is missing, or could fail or run before a deploy');
 
 // ---- 5. Sitemap ----
 const listed = [...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map(m => m[1]).sort();

@@ -58,3 +58,9 @@ jobs:
       - uses: actions/deploy-pages@v5
         id: deploy
         if: steps.source.outputs.type != 'legacy'
+
+      # Only once the new pages are up, and never able to fail the deploy.
+      - name: Tell Bing and friends (IndexNow)
+        if: steps.deploy.outcome == 'success'
+        continue-on-error: true
+        run: node tools/build/indexnow.mjs

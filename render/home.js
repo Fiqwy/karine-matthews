@@ -21,7 +21,7 @@
 import {
   esc, em, paras, eyebrow, currencyAU, priceAUD, smsLink, bookingSms, splitWords,
   FOOTER_BLURB, footerDirect, footerSocials, footerCopy, footerLegal, legalKeys,
-  SITE_PAGES, pageLinks, moreLinks,
+  SITE_PAGES, pageLinks, moreLinks, photo, photoAttrs,
   GLYPHS, SOCIAL_ICONS, CHANNEL_ICONS
 } from './html.js';
 
@@ -69,9 +69,18 @@ function disclosure(o, label, innerHtml, cls) {
 
 // The still that stands in for an inclusion video (reduced motion, or no JavaScript).
 export function posterHtml(poster, label) {
-  return `<img src="${esc(poster)}" alt="${esc(label)}" decoding="async"
-                onerror="this.parentElement.remove()">`;
+  return photo(poster, label, { extra: 'decoding="async" onerror="this.parentElement.remove()"' });
 }
+
+// How wide each kind of photo is shown, so the browser can pick the right copy.
+const SIZES = {
+  card: '(max-width: 760px) 92vw, 600px',
+  panel: '(max-width: 760px) 92vw, 380px',            // a landscape photo cropped into a tall column
+  shot: '(max-width: 760px) 84vw, 320px',
+  tile: '(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 400px',
+  product: '280px',
+  portrait: '(max-width: 1024px) 108vw, 640px'
+};
 
 // ============================================================
 // SECTIONS
@@ -133,8 +142,7 @@ function serviceCard(c, o, s) {
   // Her real photo heads the card so the sessions section is not a wall of type.
   const media = s.image ? `
       <div class="svc-media">
-        <img src="${esc(s.image)}" alt="${esc(s.imageAlt)}" loading="lazy" decoding="async"
-             onerror="this.parentElement.remove()">
+        ${photo(s.image, s.imageAlt, { sizes: SIZES.card, prerender: o.prerender, extra: 'loading="lazy" decoding="async" onerror="this.parentElement.remove()"' })}
       </div>` : '';
   // Her full description lives behind the toggle. Price + duration + Book
   // stay outside it, always visible — they are the conversion path.
@@ -191,8 +199,7 @@ export function panelHtml(o, c) {
   } else if (c.image) {
     media = `
     <div class="inclusion-media">
-      <img src="${esc(c.image)}" alt="${esc(c.imageAlt)}" loading="lazy" decoding="async"
-           onerror="this.parentElement.remove()">
+      ${photo(c.image, c.imageAlt, { sizes: SIZES.panel, prerender: o.prerender, extra: 'loading="lazy" decoding="async" onerror="this.parentElement.remove()"' })}
     </div>`;
   }
   const hasMedia = !!(c.video || c.image);
@@ -205,8 +212,7 @@ export function panelHtml(o, c) {
   const gallery = (Array.isArray(c.images) && c.images.length)
     ? `<div class="inclusion-gallery">${c.images.map(im => `
         <figure class="inclusion-shot">
-          <img src="${esc(im.src)}" alt="${esc(im.alt)}" loading="lazy" decoding="async"
-               onerror="this.parentElement.remove()">
+          ${photo(im.src, im.alt, { sizes: SIZES.shot, prerender: o.prerender, extra: 'loading="lazy" decoding="async" onerror="this.parentElement.remove()"' })}
         </figure>`).join('')}</div>`
     : '';
   return `
@@ -264,7 +270,7 @@ const productBuyHref = (c, p) => p.checkoutUrl || smsLink(c,
   `Hi Karine! I'd like to order the ${p.name} pendulum${p.price ? ` (${priceAUD(c, p.price)})` : ''}. My name: , Delivery postcode: `);
 const productBuyLabel = (p) => p.soldOut ? 'Sold out' : (p.checkoutUrl ? 'Add to cart' : 'Order by text');
 
-function shop(c) {
+function shop(c, o) {
   if (shopEmpty(c)) return [show('shop', false)];   // honest: no placeholders, hide until real products exist
   const s = c.shop;
   return [
@@ -277,7 +283,7 @@ function shop(c) {
     { id: 'shopGrid', html: s.products.map(p => `
     <article class="pendulum-card" data-reveal>
       <div class="pendulum-media">
-        <img src="${esc(p.image)}" alt="${esc(p.alt)}" loading="lazy" onerror="this.parentElement.style.background='var(--surface-3)';this.remove()">
+        ${photo(p.image, p.alt, { sizes: SIZES.product, prerender: o.prerender, extra: `loading="lazy" onerror="this.parentElement.style.background='var(--surface-3)';this.remove()"` })}
         ${p.soldOut ? `<span class="pendulum-flag">Sold out</span>` : ''}
       </div>
       <h3 class="pendulum-name">${esc(p.name)}</h3>
@@ -290,7 +296,7 @@ function shop(c) {
 }
 
 // ---- ATMOSPHERE / GALLERY: real photos only, hide if empty ----
-function gallery(c) {
+function gallery(c, o) {
   const g = c.gallery;
   if (!g || !Array.isArray(g.items) || g.items.length === 0) return [show('atmosphere', false)];
   return [
@@ -306,7 +312,7 @@ function gallery(c) {
       const cat = (g.categories || []).find(x => x.id === it.category);
       return `
       <figure class="atmosphere-tile" data-reveal>
-        <img src="${esc(it.src)}" alt="${esc(it.alt)}" loading="lazy" decoding="async" onerror="this.parentElement.remove()">
+        ${photo(it.src, it.alt, { sizes: SIZES.tile, prerender: o.prerender, extra: 'loading="lazy" decoding="async" onerror="this.parentElement.remove()"' })}
         ${cat ? `<figcaption class="tag">${esc(cat.label)}</figcaption>` : ''}
       </figure>`;
     }).join('') }
@@ -522,10 +528,10 @@ function voicesCta(c) {
     </div>` };
 }
 
-function about(c) {
+function about(c, o) {
   const a = c.about;
   return [
-    { id: 'aboutPhoto', attrs: { src: a.photo, alt: `${a.name}, ${a.role}` } },
+    { id: 'aboutPhoto', attrs: { src: a.photo, alt: `${a.name}, ${a.role}`, ...photoAttrs(a.photo, SIZES.portrait, o.prerender) } },
     ...(a.eyebrow ? [{ id: 'aboutEyebrow', html: esc(a.eyebrow) }] : []),
     { id: 'aboutBio', html: paras(a.bio, 'about-bio-p') },
     { id: 'aboutSig', html: esc(a.signature) }
@@ -769,12 +775,12 @@ export function homeOps(content, options) {
     ...reikiSupports(content),
     ...inclusions(content, o),
     ...journey(content),
-    ...shop(content),
-    ...gallery(content),
+    ...shop(content, o),
+    ...gallery(content, o),
     ...gatherings(content, o),
     ...vouchers(content),
     ...voices(content),
-    ...about(content),
+    ...about(content, o),
     ...sacred(content),
     ...comingSoon(content),
     { id: 'faqList', html: faqItems(content.faq) },

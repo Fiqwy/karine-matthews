@@ -12,6 +12,8 @@
 // build.mjs re-points them for pages that sit one folder deep.
 // ============================================================
 
+import { IMAGES } from './images.js';
+
 export const esc = (s) => String(s === undefined || s === null ? '' : s)
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
@@ -54,6 +56,27 @@ export function splitWords(line) {
     part.startsWith('<em>') ? word(part)
       : part.split(/(\s+)/).map(t => (t === '' || /^\s+$/.test(t)) ? t : word(t)).join('')
   ).join('');
+}
+
+// ---- PHOTOS ----
+// Width and height always, so the page never moves as a photo arrives. The smaller copies
+// (tools/images/make_sizes.py) are offered on the published site only: her dashboard's live
+// preview swaps a photo by changing `src`, and a srcset would hide the change.
+// A photo with no copies, such as one she uploads herself, is simply its plain `src`.
+export function photoAttrs(src, sizes, prerender) {
+  const known = IMAGES[src];
+  if (!known) return {};
+  const [width, height, widths] = known;
+  const copy = (w) => `${src.replace(/^assets\//, 'assets/sized/').replace(/\.\w+$/, '')}-${w}.webp ${w}w`;
+  return { width, height, ...(prerender && sizes && widths.length ? { srcset: widths.map(copy).join(', '), sizes } : {}) };
+}
+export function photo(src, alt, { sizes, prerender, extra = '' } = {}) {
+  const own = photoAttrs(src, sizes, prerender);
+  // A 480 pixel copy cannot hold exactly the original's proportions, so they are stated: the
+  // photo takes the same space, to the pixel, whichever copy the browser picks.
+  if (own.srcset) own.style = `aspect-ratio:${own.width}/${own.height}`;
+  const more = Object.entries(own).map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
+  return `<img src="${esc(src)}" alt="${esc(alt)}"${more}${extra ? ' ' + extra : ''}>`;
 }
 
 // ---- EVERY PAGE, listed in the footer of every page ----

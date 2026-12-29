@@ -193,10 +193,22 @@ function initInclusionVideos() {
     v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('autoplay', '');
     v.setAttribute('loop', ''); v.setAttribute('preload', 'auto');
-    if (mount.dataset.poster) v.poster = mount.dataset.poster;
     if (mount.dataset.label) { v.setAttribute('role', 'img'); v.setAttribute('aria-label', mount.dataset.label); }
-    v.src = src;
     mount.appendChild(v);
+
+    // Nothing is fetched until it is wanted: the poster from three screens away, the film
+    // from one and a half, so both are in place well before it can be seen. A <video> with no
+    // src fetches nothing at all, which `preload="none"` does not promise next to autoplay.
+    let onScreen = false;
+    const from = (screens, load) => {
+      if (!('IntersectionObserver' in window)) { load(); return; }
+      const io = new IntersectionObserver(es => {
+        if (es.some(e => e.isIntersecting)) { io.disconnect(); load(); }
+      }, { rootMargin: `${screens * 100}% 0px` });
+      io.observe(mount);
+    };
+    from(3, () => { if (mount.dataset.poster) v.poster = mount.dataset.poster; });
+    from(1.5, () => { v.src = src; if (!onScreen) v.pause(); });   // fetched early, played only when seen
 
     // Only decode while it is actually on screen. Without this the sage clip
     // kept decoding the whole way down the page — including while the visitor
@@ -207,7 +219,8 @@ function initInclusionVideos() {
     const play = () => { const p = v.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); };
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(es => {
-        es[0].isIntersecting ? play() : v.pause();
+        onScreen = es[0].isIntersecting;
+        onScreen ? play() : v.pause();
       }, { rootMargin: '200px' }).observe(v);
     } else {
       play();
@@ -245,7 +258,8 @@ function mountHeroVideo() {
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('autoplay', '');
   v.setAttribute('loop', ''); v.setAttribute('preload', 'auto');
   if (h.poster) v.poster = h.poster;
-  v.src = h.video;
+  // The same film either way. 640px is where styles.css switches to the phone framing.
+  v.src = (h.videoPhone && matchMedia('(max-width: 640px)').matches) ? h.videoPhone : h.video;
   media.appendChild(v);
   const p = v.play(); if (p && typeof p.catch === 'function') p.catch(() => {});
   $('#hero').classList.add('has-video');
@@ -844,6 +858,7 @@ function wireBooking() {
             .then(ok => outcome.photoResult(panelId, ok));
         }
         keepSent = told;
+        if (told) countBooking();
         return;
       }
 
@@ -857,6 +872,7 @@ function wireBooking() {
       const opened = await handOff;
       const answer = await pending;
       const uploading = !!(shrunk && answer.ok && answer.photoUpload);
+      if (answer.ok) countBooking();   // this flow says "Karine has your booking" as soon as it is stored
       const shown = outcome.show({ stored: answer.ok, opened: opened, body: body, file: file, uploading: uploading });
       if (uploading) {
         // NOT awaited: the button comes back and the panel stays readable while it goes. The
@@ -889,6 +905,14 @@ function wireBooking() {
 // ------------------------------------------------------------
 // The two halves of sending a booking, each of which reports honestly on itself.
 // ============================================================
+
+// Count one booking in her visitor figures. Called ONLY where the page is about to say
+// "Karine has your booking", never on the tap itself. Sends the word "book" and the page's
+// address, nothing about the person. analytics.js does not offer siteCount on a local
+// preview, so there it does nothing.
+function countBooking() {
+  if (typeof window.siteCount === 'function') window.siteCount('book');
+}
 
 // POST the enquiry and return whether the SERVER actually took it.
 //
@@ -1486,7 +1510,7 @@ function initScrollPendulum() {
   const wrap = document.createElement('div');
   wrap.className = 'swing';
   wrap.setAttribute('aria-hidden', 'true');
-  wrap.innerHTML = '<img class="swing-img" src="assets/hero/pendulum-cutout.webp" alt="" decoding="async">';
+  wrap.innerHTML = '<img class="swing-img" src="assets/hero/pendulum-cutout.webp" alt="" width="288" height="1082" decoding="async">';
   host.appendChild(wrap);
 
   // Degrees of travel either side.

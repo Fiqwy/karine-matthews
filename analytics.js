@@ -1,6 +1,6 @@
 /* ==========================================================================
  * Karine S. Matthews — first-party visitor beacon
- * Cookieless. Reports a pageview on load and Call/Text/Book taps to the
+ * Cookieless. Reports a pageview on load, Call/Text taps and confirmed bookings to the
  * Applied Intelligence backend, so Karine sees visitor stats in her dashboard.
  * Plain script (NOT a module) — dependency-free, isolated, and must NEVER
  * throw or block the page. Loaded before the module script on every page.
@@ -18,10 +18,6 @@
   if (location.protocol === 'file:' || HOST === 'localhost' || HOST === '[::1]' ||
       /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(HOST) || /\.(local|localhost|test)$/.test(HOST) ||
       /\.(trycloudflare\.com|ngrok(-free)?\.(app|dev|io)|loca\.lt)$/.test(HOST)) return;   // preview tunnels too
-
-  // The booking builder's submit carries explicit booking intent (it composes the
-  // pre-filled SMS), so it counts as 'book' rather than a generic 'sms' tap.
-  var BOOK_SELECTOR = '#book button[type="submit"]';
 
   // De-dupe rapid double-fires (a fast double-tap, a synthetic + real click).
   var lastType = '', lastAt = 0;
@@ -58,17 +54,21 @@
   }
 
   // ONE delegated listener, capture phase, so it catches CTAs that script.js
-  // injects dynamically. Most specific intent wins (tel → book → sms).
+  // injects dynamically. Call first, then text.
   document.addEventListener('click', function (e) {
     try {
       var t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('a[href^="tel:"]')) { fire('call'); return; }
-      if (t.closest(BOOK_SELECTOR)) { fire('book'); return; }
       if (t.closest('a[href^="sms:"], [data-sms-body]')) { fire('sms'); return; }
       // Anything else is a non-CTA click — never beaconed.
     } catch (e2) { /* never throw from a click */ }
   }, true);
+
+  // A booking counts only when script.js knows it arrived (changed 2026-12-29). It used to
+  // count every tap on Send, including ones the form turned away or that never got through.
+  // Only 'book' is accepted here.
+  window.siteCount = function (type) { if (type === 'book') fire('book'); };
 
   // Pageview once on load (defer means the DOM is already parsed).
   fire('pageview');

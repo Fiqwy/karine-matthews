@@ -47,7 +47,9 @@ const SCRIPTS = [
 const AS_IS = [
   'CNAME', 'robots.txt', 'sw.js',
   // Search Console ownership. Without this file Google drops the verification.
-  ...rootFiles.filter(f => /^google[0-9a-f]+\.html$/.test(f))
+  ...rootFiles.filter(f => /^google[0-9a-f]+\.html$/.test(f)),
+  // The IndexNow key (tools/build/indexnow.mjs).
+  ...rootFiles.filter(f => /^[0-9a-f]{32}\.txt$/.test(f))
 ];
 const ASSET = /\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i;
 
@@ -131,7 +133,11 @@ function buildPage(page) {
   html = html.replace(/<html\b/, '<html data-prerendered');
 
   // The entry module's own imports, so they are fetched side by side instead of one by one.
-  const preload = [...new Set(page.entry.flatMap(e => script(e).deps))].map(d => `  <link rel="modulepreload" href="${d}">\n`).join('');
+  // On the homepage the film's poster is the first picture seen, but it sits in a style that is
+  // only read late, so it is asked for here.
+  const poster = page.entry.includes('script.js') && content.hero.poster
+    ? `  <link rel="preload" as="image" href="${esc(content.hero.poster)}" fetchpriority="high">\n` : '';
+  const preload = poster + [...new Set(page.entry.flatMap(e => script(e).deps))].map(d => `  <link rel="modulepreload" href="${d}">\n`).join('');
   html = html.replace('</head>', () => `${preload}</head>`);
   html = html.replace(/(\s(?:src|href)=")([^":?#]+\.(?:js|css))(")/g, (_, a, f, b) => a + versioned(f) + b);
 

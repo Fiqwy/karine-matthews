@@ -82,5 +82,6 @@ export function rebase(html, root) {
   const fix = (p) => (/^(#|\/|[a-z][a-z0-9+.-]*:)/i.test(p) || p === '') ? p : root + p.replace(/^\.\//, '');
   return html
     .replace(/(\s(?:href|src|poster|data-inclusion-video|data-poster)=")([^"]*)(")/g, (_, a, p, b) => a + fix(p) + b)
+    .replace(/(\ssrcset=")([^"]*)(")/g, (_, a, list, b) => a + list.split(', ').map(fix).join(', ') + b)
     .replace(/(url\(&quot;)([^&]*)(&quot;\))/g, (_, a, p, b) => a + fix(p) + b);
 }

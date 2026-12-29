@@ -58,6 +58,10 @@ STATE = r"""()=>{
   return {sections, ids:[...document.querySelectorAll('[id]')].map(e=>e.id),
     jsonld:JSON.parse(document.querySelector('#ldSchema').textContent)['@graph']}}""".replace('ADDED', ADDED)
 
+# Measured with every photo in, on the original site and here, so a slow photo cannot move the result.
+PHOTOS = """()=>{document.querySelectorAll('img').forEach(i=>{i.loading='eager'});
+  return [...document.images].filter(i=>i.getAttribute('src')).every(i=>i.complete)}"""
+
 FORM = """()=>{const s=document.querySelector('#bookingForm input[name=session]:checked');
   const r=document.querySelector('#book').getBoundingClientRect();
   return {session:s&&s.value, onlineOff:document.querySelector('#bkFormat input[value=Online]').disabled,
@@ -125,8 +129,9 @@ def main():
                 page.add_style_tag(content=ADDED + '{display:none!important}'); page.wait_for_timeout(4500)
                 height = page.evaluate('document.documentElement.scrollHeight')
                 for y in range(0, height, 500):
-                    page.evaluate('y=>window.scrollTo(0,y)', y); page.wait_for_timeout(40)
-                page.evaluate('window.scrollTo(0,0)'); page.wait_for_timeout(1500)
+                    page.evaluate("y=>window.scrollTo({top:y,behavior:'instant'})", y); page.wait_for_timeout(40)
+                page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+                page.wait_for_function(PHOTOS, timeout=30000); page.wait_for_timeout(1500)
                 got = page.evaluate(STATE); exp = want[name]
                 c.ok([i for i in got['ids'] if i not in ADDED_IDS] == exp['ids'], f'{name}: element ids changed')
                 c.ok(list(got['sections']) == list(exp['sections']), f'{name}: sections changed')

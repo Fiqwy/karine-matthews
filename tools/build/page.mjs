@@ -13,7 +13,7 @@
 // ============================================================
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { esc, em, paras, bookingSms, priceAUD } from '../../render/html.js';
+import { esc, em, paras, bookingSms, priceAUD, photo as picture } from '../../render/html.js';
 import { bookingSessions, faqItem, partyButton, reikiChips, voiceCard } from '../../render/home.js';
 import { TOKEN, Missing, fillText, resolve } from './tokens.mjs';
 
@@ -73,8 +73,8 @@ export function renderPage(content, page, parts) {
 
   // ---- photos ----
   const photo = (src, alt, eager) => {
-    const size = jpegSize(src);
-    return `<figure class="page-photo"><img src="${esc(src)}" alt="${esc(alt)}"${size ? ` width="${size[0]}" height="${size[1]}"` : ''}${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async"></figure>`;
+    const extra = `${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"`;
+    return `<figure class="page-photo">${picture(src, alt, { sizes: `(max-width: 1024px) 92vw, ${eager ? 540 : 680}px`, prerender: true, extra })}</figure>`;
   };
 
   // ---- whole blocks ----
@@ -208,29 +208,4 @@ export function toText(html) {
   return html.replace(/<\/?(a|strong|em)\b[^>]*>/g, '').replace(/<[^>]+>/g, ' ')
     .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ').trim();
-}
-
-// Width and height from the file itself, so a photo never moves the page as it loads.
-// Some of her photos are stored on their side with a note saying which way is up, and the
-// browser turns them, so the note is read too.
-function jpegSize(src) {
-  if (!/\.jpe?g$/i.test(src)) return null;
-  const b = readFileSync(new URL(`../../${src}`, import.meta.url));
-  let onItsSide = false;
-  for (let i = 2; i < b.length - 9;) {
-    if (b[i] !== 0xff) return null;
-    const type = b[i + 1];
-    if (type === 0xe1 && b.toString('latin1', i + 4, i + 8) === 'Exif') {
-      const at = i + 10, le = b.toString('latin1', at, at + 2) === 'II';
-      const u16 = (o) => le ? b.readUInt16LE(o) : b.readUInt16BE(o), u32 = (o) => le ? b.readUInt32LE(o) : b.readUInt32BE(o);
-      const dir = at + u32(at + 4);
-      for (let n = 0; n < u16(dir); n++) if (u16(dir + 2 + n * 12) === 0x0112) onItsSide = u16(dir + 10 + n * 12) >= 5;
-    }
-    if (type >= 0xc0 && type <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(type)) {
-      const size = [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
-      return onItsSide ? size.reverse() : size;
-    }
-    i += 2 + b.readUInt16BE(i + 2);
-  }
-  return null;
 }

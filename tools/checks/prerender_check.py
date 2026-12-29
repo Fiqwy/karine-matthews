@@ -160,6 +160,29 @@ def main():
                     c.ok(page.evaluate("document.querySelector('.faq-a').getBoundingClientRect().height") > 10, f'{name}: a question does not open')
                 ctx.close()
 
+        # Films: the right size for the screen, and the sage film only once it is close.
+        for size in SIZES:
+            for motion in ('no-preference', 'reduce'):
+                name = f'{size[0]}x{size[1]}-{motion} films'; asked = []
+                ctx, page, outside, errors, posts = open_page(browser, bases['built'], size, motion)
+                page.on('request', lambda r: asked.append(urlparse(r.url).path.split('/')[-1]))
+                page.goto(bases['built'] + '/', wait_until='load'); page.wait_for_timeout(3500)
+                films = {f for f in asked if f.endswith('.mp4')}
+                want = set() if motion == 'reduce' else {'hero-phone.mp4' if size[0] <= 640 else 'hero.mp4'}
+                c.ok(films == want, f'{name}: first load fetched {films}, expected {want}')
+                c.ok(motion == 'reduce' or 'sage-poster.jpg' not in asked, f'{name}: the sage poster loads before it is near')
+                if motion != 'reduce':
+                    c.ok(page.evaluate("(v=>v.currentTime>0&&!v.paused)(document.querySelector('.hero-video'))"), f'{name}: the hero film is not playing')
+                    # Arrive a screen and a half early, as a scroll would: it must be ready before it is seen.
+                    page.evaluate("()=>{const r=document.querySelector('.inclusion-video').getBoundingClientRect();window.scrollTo({top:scrollY+r.top-innerHeight*2.2,behavior:'instant'})}"); page.wait_for_timeout(1500)
+                    v = "document.querySelector('.inclusion-video')"
+                    c.ok('sage.mp4' in asked and page.evaluate(f"{v}.poster.endsWith('sage-poster.jpg')&&{v}.readyState>=2&&{v}.paused"), f'{name}: the sage film is not ready and waiting before it is in view')
+                    page.evaluate(f"{v}.scrollIntoView({{block:'center',behavior:'instant'}})"); page.wait_for_timeout(1500)
+                    c.ok(page.evaluate(f"{v}.currentTime>0&&!{v}.paused"), f'{name}: the sage film does not play in view')
+                    page.evaluate("window.scrollTo({top:0,behavior:'instant'})"); page.wait_for_timeout(800)
+                    c.ok(page.evaluate(f"{v}.paused"), f'{name}: the sage film keeps playing out of view')
+                ctx.close()
+
         # JavaScript is on but the script never arrives: the cover must still lift, and Send must stay off.
         ctx, page, outside, errors, posts = open_page(browser, bases['built'], SIZES[0], 'no-preference')
         page.route(re.compile(r'/script\.js'), lambda r: r.abort())

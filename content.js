@@ -72,6 +72,7 @@ const base = {
     // loop baked into the file, since the player just sets loop=true.
     // Reduced-motion → poster still.
     video: "assets/hero/hero.mp4",
+    videoPhone: "assets/hero/hero-phone.mp4",        // the same film, made smaller for a phone screen
     poster: "assets/hero/hero-poster.jpg"
   },
 
