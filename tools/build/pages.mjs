@@ -14,7 +14,11 @@
 //   footer       its name in the footer list of all pages and the phone menu
 //   order        its place in both
 //   eyebrow, lead, prices    the small line, the gold line and the price chips at the top
+//   where, quote  a plain line under the prices, and a {{quote: …}} under the first button
+//   sample       a part to stand beside the words when there is no photo (voucher-sample)
 //   book         a booking the homepage form knows: readings-30, readings-60, reiki …
+//   format       online: every booking button also ticks Online
+//   close, close_link   the last booking button and the link beside it, when not the same as the first
 //   button       instead of book: 'party', or 'Label | /address/'
 //   service      for the structured data: readings, reiki, online or parties
 //   article      yes for a guide            script   one more module the page needs
@@ -36,12 +40,12 @@
 // ============================================================
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SITE_PAGES, esc, legalKeys } from '../../render/html.js';
-import { homeOps } from '../../render/home.js';
+import { ABOUT_HREF, SITE_PAGES, esc, legalKeys, priceAUD } from '../../render/html.js';
+import { homeOps, partySms } from '../../render/home.js';
 import { legalOps, siteFooter } from '../../render/legal.js';
 import { homeGraph, legalGraph, pageGraph } from '../../render/schema.js';
 import { applyOps, outer, stripComments } from './html.mjs';
-import { parseFile, renderPage, toText } from './page.mjs';
+import { bookHref, parseFile, plainTitle, renderPage, toText } from './page.mjs';
 import { fillText } from './tokens.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -50,7 +54,10 @@ const warn = (m) => console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' :
 // ---- header, phone menu and footer of every page from _pages/ ----
 function shell(content, files, page, main, year, list) {
   const { meta } = page;
-  const book = meta.book ? `./?book=${esc(meta.book)}#book` : './#book';
+  const party = meta.button === 'party';
+  const first = meta.book || meta.close;
+  const book = party ? esc(partySms(content)) : first ? bookHref(meta, first) : './#book';
+  const bookLabel = party ? 'Ask about a party' : 'Book a session';
   const here = (f) => f === page ? ' aria-current="page"' : '';
   const link = (f, label) => `<a href=".${esc(f.meta.url)}"${here(f)}>${esc(label)}</a>`;
   return `<body class="page">
@@ -63,10 +70,11 @@ function shell(content, files, page, main, year, list) {
       <nav aria-label="Primary">
         <ul class="nav-links">${files.filter(f => f.meta.nav).map(f => `
           <li>${link(f, f.meta.nav)}</li>`).join('')}
+          <li><a href="${ABOUT_HREF}">About Karine</a></li>
         </ul>
       </nav>
       <div class="nav-cta">
-        <a href="${book}" class="btn btn-primary">Book a session <span class="arrow">→</span></a>
+        <a href="${book}" class="btn btn-primary">${bookLabel} <span class="arrow">→</span></a>
         <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">
           <span></span><span></span><span></span>
         </button>
@@ -77,7 +85,8 @@ function shell(content, files, page, main, year, list) {
   <div class="drawer" id="drawer" aria-hidden="true" inert>
     <a href="./">Home</a>${files.filter(f => f.meta.footer).map(f => `
     ${link(f, f.meta.footer)}`).join('')}
-    <a href="${book}" class="btn btn-primary">Book a session</a>
+    <a href="${ABOUT_HREF}">About Karine</a>
+    <a href="${book}" class="btn btn-primary">${bookLabel}</a>
   </div>
 
   <main id="main">${main}
@@ -114,7 +123,7 @@ function fromFile(content, files, page, year, list, parts) {
     holds: 'main',
     entry: ['page.js', ...(meta.script ? [meta.script] : [])],
     head: { title: meta.title, description },
-    graph: index ? pageGraph(content, { url, h1: meta.h1, crumb: meta.crumb, description, summary, service: meta.service, article: meta.article === 'yes', faq }) : null
+    graph: index ? pageGraph(content, { url, h1: plainTitle(meta.h1), crumb: meta.crumb, description, summary, service: meta.service, article: meta.article === 'yes', faq }) : null
   };
 }
 
@@ -128,8 +137,18 @@ export function sitePages(content, year) {
   const homeOpsNow = homeOps(content, { prerender: true, year, pages: list });
   const home = applyOps(stripComments(readFileSync(ROOT + 'index.html', 'utf8')), homeOpsNow);
   // Parts lifted from the finished homepage, so there is only ever one copy of them.
-  const parts = (content.vouchers && (content.vouchers.options || []).length) ? {
-    'voucher-form': `<div class="vouchers-grid">${outer(home, 'voucherPreview')}${outer(home, 'voucherForm')}</div>`
+  const orCall = `<a class="or-call" href="${esc(content.booking.phoneHref)}">or call <b>${esc(content.booking.phone)}</b></a>`;
+  const v = content.vouchers;
+  const parts = (v && (v.options || []).length) ? {
+    'voucher-form': `<div class="vouchers-grid">${outer(home, 'voucherPreview')}${outer(home, 'voucherForm').replace(/(id="voucherCta"[\s\S]*?<\/a>)/, (m) => m + orCall)}</div>`,
+    // The same card with nothing filled in, only to be looked at. The live one sits by the form.
+    'voucher-sample': `<div class="voucher-sample" aria-hidden="true"><div class="voucher-card">
+        <span class="voucher-corner voucher-corner--tl"></span><span class="voucher-corner voucher-corner--br"></span>
+        <p class="voucher-kicker">${esc(v.preview.kicker)}</p><p class="voucher-brand">${esc(content.brand.name)}</p>
+        <p class="voucher-amount">${esc(priceAUD(content, v.options[0].amount))}</p><p class="voucher-detail">${esc(v.options[0].label)}</p>
+        <div class="voucher-lines"><span class="voucher-line"><span class="voucher-line-label">${esc(v.preview.forLabel)}</span><span class="voucher-line-value is-blank">${esc(v.preview.forPlaceholder)}</span></span>
+        <span class="voucher-line"><span class="voucher-line-label">${esc(v.preview.fromLabel)}</span><span class="voucher-line-value is-blank">${esc(v.preview.fromPlaceholder)}</span></span></div>
+      </div></div>`
   } : {};
 
   return [

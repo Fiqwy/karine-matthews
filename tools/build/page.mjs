@@ -2,22 +2,39 @@
 // Turns one file in _pages/ into a page body, in the site's own components.
 //
 // The files use a small part of Markdown: ## and ### headings, paragraphs, **bold**,
-// [links](/address/), - lists, | tables |, <!-- image: file | description --> and the
-// {{tokens}} explained in tokens.mjs. Every word is escaped, hers and ours alike.
+// [links](/address/), - lists, "1. **Title** words" steps, | tables |,
+// <!-- image: file | description | caption --> and the {{tokens}} explained in tokens.mjs.
+// Every word is escaped, hers and ours alike.
+//
+// *Stars* round part of the h1 or a ## heading set it in her gold italic. The words themselves
+// do not change. A line starting [NEEDS KARINE: is a question for her and is never printed.
 //
 // How a section looks follows from what is in it:
 //   holds {{review: …}}            review cards, the same card as the homepage
 //   starts "Questions people ask"  the homepage's question accordion, and the FAQ schema
 //   the last one                   the closing call to action
+//   {{style: dusk}}                the homepage's dark chapter. Steps become its numbered cards
+//   {{style: photo}}               its first photo runs the full width, above the words
+//   {{style: centre}}              the homepage's centred, sand coloured section
 //   anything else                  heading on the left, words on the right
+// {{karine: Karen P. | facebook | Her words.}} on a line of its own, between sections, is the
+// portrait block: her photo, her own words about herself, that quote and a link to About.
 // ============================================================
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { esc, em, paras, bookingSms, priceAUD, photo as picture } from '../../render/html.js';
+import { ABOUT_HREF, GLYPHS, esc, em, eyebrow as eyebrowHtml, paras, bookingSms, priceAUD, photo as picture } from '../../render/html.js';
+import { IMAGES } from '../../render/images.js';
 import { bookingSessions, faqItem, partyButton, reikiChips, voiceCard } from '../../render/home.js';
 import { TOKEN, Missing, fillText, resolve } from './tokens.mjs';
 
 const ARROW = '<span class="arrow">→</span>';
+const FROM = { google: 'Google', facebook: 'Facebook', instagram: 'Instagram' };
+
+// *part* of a heading becomes the gold italic half. plainTitle() is the same words without it.
+export const plainTitle = (s) => s.replace(/\*/g, '');
+const twoTone = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+const IMAGE = /^<!-- image: (.+?) \| (.+?)(?: \| (.+?))? -->$/;
 
 export function parseFile(file) {
   const m = readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
@@ -28,7 +45,7 @@ export function parseFile(file) {
     return [l.slice(0, at).trim(), l.slice(at + 1).trim()];
   }));
   for (const k of ['url', 'title', 'description', 'h1', 'crumb']) if (!meta[k]) throw new Error(`${file}: needs ${k}`);
-  return { file, name: basename(file), meta, blocks: m[2].split(/\n{2,}|\n(?=#{2,3} )|(?<=^#{2,3} [^\n]*)\n/m).map(b => b.trim()).filter(Boolean) };
+  return { file, name: basename(file), meta, blocks: m[2].split(/\n{2,}|\n(?=#{2,3} )|(?<=^#{2,3} [^\n]*)\n/m).map(b => b.trim()).filter(b => b && !b.startsWith('[NEEDS KARINE:')) };
 }
 
 // Addresses are written from the top of the site ('/reiki-gold-coast/'). './' is what the
@@ -61,21 +78,53 @@ export function renderPage(content, page, parts) {
     const s = sessions.find(x => x.keys.includes(key));
     if (!s) throw new Error(`${meta.url}: "${key}" is not a booking the form knows`);
     const label = content.services.find(x => x.id === s.serviceId).cta.label;
-    return `<a href="./?book=${esc(key)}#book" class="btn btn-primary">${esc(label)} ${ARROW}</a>`;
+    return `<a href="${bookHref(meta, key)}" class="btn btn-primary">${esc(label)} ${ARROW}</a>`;
   }
   const button = () => {
     if (meta.book) return bookButton(meta.book);
-    if (meta.button === 'party') return partyButton(content);
+    if (meta.button === 'party') return partyButton(content) + orCall;
     const [label, href] = meta.button.split('|').map(x => x.trim());
     return `<a href="${address(href)}" class="btn btn-primary">${esc(label)} ${ARROW}</a>`;
   };
-  const textButton = () => `<a href="${esc(bookingSms(content, "I'd like to book a session."))}" class="btn btn-ghost">Text Karine</a>`;
+  // A text link does nothing on most desktop computers, so there it always has the number beside it.
+  const orCall = `<a class="or-call" href="${esc(content.booking.phoneHref)}">or call <b>${esc(content.booking.phone)}</b></a>`;
+  const textButton = () => `<a href="${esc(bookingSms(content, "I'd like to book a session."))}" class="btn btn-ghost">Text Karine</a>${orCall}`;
+  // The last button of the page: `close` and `close_link` when they differ from the first.
+  const closingButtons = () => {
+    if (!meta.close) return button() + (meta.book ? textButton() : '');
+    const [label, href] = meta.close_link.split('|').map(x => x.trim());
+    return `${bookButton(meta.close)}<a href="${address(href)}" class="btn btn-ghost">${esc(label)}</a>`;
+  };
 
   // ---- photos ----
-  const photo = (src, alt, eager) => {
+  const photo = (src, alt, { eager, caption } = {}) => {
     const extra = `${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"`;
-    return `<figure class="page-photo">${picture(src, alt, { sizes: `(max-width: 1024px) 92vw, ${eager ? 540 : 680}px`, prerender: true, extra })}</figure>`;
+    const tall = IMAGES[src] && IMAGES[src][1] > IMAGES[src][0];
+    return `<figure class="page-photo${tall ? ' page-photo--tall' : ''}">${picture(src, alt, { sizes: `(max-width: 1024px) 92vw, ${eager ? 540 : 680}px`, prerender: true, extra })}${caption ? `<figcaption class="page-caption">${inline(caption)}</figcaption>` : ''}</figure>`;
   };
+  const wide = (src, alt) => `<figure class="page-wide">${picture(src, alt, { sizes: '(max-width: 1300px) 92vw, 1200px', prerender: true, extra: 'loading="lazy" decoding="async"' })}</figure>`;
+
+  // ---- a client's words, set large ----
+  const quote = (q, more = '') => `<figure class="page-quote"><blockquote>“${esc(q.words || q.quote)}”</blockquote><figcaption>${esc(q.author)}, ${q.note ? `${esc(q.note)}, ` : ''}on ${FROM[q.source] || 'her page'}${more}</figcaption></figure>`;
+
+  // ---- Karine herself: the homepage's About section, in short ----
+  function karine(token) {
+    const a = content.about;
+    const about = String(a.bio || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean);
+    const words = about[1] || about[0];                      // the first paragraph is only her hello
+    const said = attempt('that quote', () => quote(resolve(content, token).value));
+    return `
+    <section class="about" id="karine"><div class="container"><div class="about-grid">
+      <div class="about-portrait">${picture(a.photo, `${a.name}, ${a.role}`, { sizes: '(max-width: 1024px) 108vw, 520px', prerender: true, extra: 'loading="lazy" decoding="async"' })}</div>
+      <div class="about-text">
+        <p class="eyebrow">${eyebrowHtml('About Karine')}</p>
+        <h2>The heart behind every <em>session.</em></h2>
+        ${words ? paras(words, 'page-p') : ''}
+        ${said}
+        <a class="about-link" href="${ABOUT_HREF}">More about Karine</a>
+      </div>
+    </div></div></section>`;
+  }
 
   // ---- whole blocks ----
   function table(rows) {
@@ -88,26 +137,35 @@ export function renderPage(content, page, parts) {
     if (!body) throw new Missing('every row of a table');
     return `<table class="page-table">${head.some(Boolean) ? `<thead><tr>${head.map(h => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body}</tbody></table>`;
   }
+  // The homepage's dark cards with their gold numerals.
+  const stepCards = (list) => `<ol class="page-cards page-cards--${list.length}">${list.map(s =>
+    `<li class="journey-card"><div class="journey-step" aria-hidden="true">${esc(s.step)}</div><h3 class="journey-card-title">${esc(s.title)}</h3><p class="journey-card-body">${esc(s.body)}</p></li>`).join('')}</ol>`;
   function listed(path, value) {
-    if (typeof value[0] === 'object') return `<ol class="page-steps">${value.map(s =>
-      `<li><span class="page-step-no" aria-hidden="true">${esc(s.step)}</span><div><h3>${esc(s.title)}</h3><p>${esc(s.body)}</p></div></li>`).join('')}</ol>`;
+    if (/journey\.modes/.test(path)) return `<div class="journey-modes">${value.map(m =>
+      `<div class="mode-card"><span class="mode-glyph">${GLYPHS[m.glyph] || ''}</span><div><h3 class="mode-title">${esc(m.title)}</h3><p class="mode-body">${esc(m.body)}</p></div></div>`).join('')}</div>`;
+    if (typeof value[0] === 'object') return stepCards(value);
     if (/reikiSupports\.items/.test(path)) return `<ul class="supports-grid">${reikiChips(content)}</ul>`;
     return `<ul class="voucher-terms-list">${value.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   }
   function block(b) {
-    const image = b.match(/^<!-- image: (.+?) \| (.+?) -->$/);
-    if (image) return photo(image[1], image[2]);
+    const image = b.match(IMAGE);
+    if (image) return photo(image[1], image[2], { caption: image[3] });
+    if (/^1\. \*\*/.test(b)) return stepCards(b.split('\n').map((l, i) => {
+      const [, title, body] = l.match(/^\d+\. \*\*(.+?)\*\* (.+)$/);
+      return { step: String(i + 1).padStart(2, '0'), title, body };
+    }));
     if (b.startsWith('|')) return table(b.split('\n'));
     if (b.startsWith('- ')) return `<ul class="page-list">${b.split('\n').map(l => `<li>${inline(l.replace(/^- /, ''))}</li>`).join('')}</ul>`;
     const alone = b.match(/^\{\{(.+?)\}\}$/);
     if (alone) {
       const { kind, value } = resolve(content, alone[1]);
-      if (kind === 'button') return `<div class="cta-strip-ctas">${button()}</div>`;
+      if (kind === 'button') return `<div class="cta-strip-ctas">${closingButtons()}</div>`;
       if (kind === 'block') {
         if (!parts[value]) throw new Missing(`{{block: ${value}}}`);
         return parts[value];
       }
       if (kind === 'review') return { review: value };
+      if (kind === 'quote') return quote(value);
       return typeof value === 'object' ? listed(alone[1], value) : paras(value, 'page-p');
     }
     return `<p class="page-p">${inline(b)}</p>`;
@@ -117,21 +175,26 @@ export function renderPage(content, page, parts) {
   const sections = [];
   let heroImage = null;
   for (const b of page.blocks) {
+    const who = b.match(/^\{\{(karine:.+?)\}\}$/);
+    if (who) { sections.push({ karine: who[1], blocks: [], subs: [] }); continue; }
     if (b.startsWith('## ')) { sections.push({ title: b.slice(3), blocks: [], subs: [] }); continue; }
     const s = sections[sections.length - 1];
     if (!s) throw new Error(`${meta.url}: words before the first heading`);
+    const style = b.match(/^\{\{style: (\w+)\}\}$/);
+    if (style) { s.style = style[1]; continue; }
     if (b.startsWith('### ')) { s.subs.push({ title: b.slice(4), blocks: [] }); continue; }
     // The first photo opens the page.
-    const image = !heroImage && b.match(/^<!-- image: (.+?) \| (.+?) -->$/);
+    const image = !heroImage && !meta.sample && b.match(IMAGE);
     if (image) { heroImage = [image[1], image[2]]; continue; }
     (s.subs.length ? s.subs[s.subs.length - 1] : s).blocks.push(b);
   }
   const render = (blocks) => blocks.map(b => attempt('that block', () => block(b), null)).filter(x => x !== null);
   const faq = [];
 
-  const head = (title) => `<div class="section-head"><h2>${inline(title)}</h2></div>`;
-  const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const head = (title, more = '') => `<div class="section-head"><h2>${twoTone(title)}</h2>${more}</div>`;
+  const slug = (t) => plainTitle(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const html = sections.map((s, i) => {
+    if (s.karine) return karine(s.karine);
     const closing = i === sections.length - 1 && meta.closing !== 'no';
     const inner = render(s.blocks);
     const subs = s.subs.map(sub => ({ title: sub.title, html: render(sub.blocks) })).filter(sub => sub.html.length);
@@ -142,8 +205,8 @@ export function renderPage(content, page, parts) {
       // The words before the reviews lead in to them; anything after (the care line) follows.
       const from = inner.findIndex(x => x.review), to = inner.length - [...inner].reverse().findIndex(x => x.review);
       return `
-    <section class="voices" id="${slug(s.title)}"><div class="container">
-      <div class="section-head"><h2>${inline(s.title)}</h2>${inner.slice(0, from).join('')}</div>
+    <section class="voices" id="reviews"><div class="container">
+      ${head(s.title, inner.slice(0, from).join(''))}
       <div class="page-voices page-voices--${cards.length}">${cards.map((x, n) => voiceCard(x.review, n, { clamp: false })).join('')}</div>
       ${to < inner.length ? `<div class="page-after">${inner.slice(to).join('')}</div>` : ''}
     </div></section>`;
@@ -157,6 +220,16 @@ export function renderPage(content, page, parts) {
       <div class="faq-list">${subs.map(q => faqItem(q.title, q.html.join(''))).join('')}</div>
     </div></section>`;
     }
+    if (s.style === 'dusk' || s.style === 'centre') {
+      // Words lead in under the heading, centred. Cards, chips and photos follow at full width.
+      const at = inner.findIndex(x => !/^<p class="page-p"/.test(x)), cut = at < 0 ? inner.length : at;
+      return `
+    <section class="${s.style === 'dusk' ? 'page-dusk band--dusk' : 'supports'}" id="${slug(s.title)}"><div class="container">
+      ${head(s.title, inner.slice(0, cut).join(''))}
+      ${inner[cut] || ''}
+      ${inner.length > cut + 1 ? `<div class="page-after">${inner.slice(cut + 1).join('')}</div>` : ''}
+    </div></section>`;
+    }
     if (closing) {
       const form = s.blocks.findIndex(b => /^\{\{block:/.test(b)) >= 0;
       const own = s.blocks.some(b => /^\{\{(button|block):/.test(b));
@@ -164,44 +237,64 @@ export function renderPage(content, page, parts) {
       const lead = own && at >= 0 ? inner.slice(0, at) : inner.slice(0, 1), rest = own && at >= 0 ? inner.slice(at + 1) : inner.slice(1);
       return `
     <section class="cta-strip${form ? ' cta-strip--form' : ''}" id="next"><div class="container">
-      <h2>${inline(s.title)}</h2>
+      <h2>${twoTone(s.title)}</h2>
       ${lead.join('')}
-      ${own && at >= 0 ? inner[at] : `<div class="cta-strip-ctas">${button()}${meta.book ? textButton() : ''}</div>`}
+      ${own && at >= 0 ? inner[at] : `<div class="cta-strip-ctas">${closingButtons()}</div>`}
       ${rest.length ? `<div class="page-after">${rest.join('')}</div>` : ''}
     </div></section>`;
     }
     if (!inner.length && !subs.length) return '';
+    let banner = '';
+    if (s.style === 'photo') {
+      const image = s.blocks.map(b => b.match(IMAGE)).find(Boolean);
+      if (image) { banner = wide(image[1], image[2]); inner.splice(inner.findIndex(x => /^<figure class="page-photo/.test(x)), 1); }
+    }
     return `
-    <section class="page-section" id="${slug(s.title)}"><div class="container page-row">
-      <h2>${inline(s.title)}</h2>
+    <section class="page-section" id="${slug(s.title)}">${banner && `<div class="container">${banner}</div>`}<div class="container page-row">
+      <h2>${twoTone(s.title)}</h2>
       <div class="page-words">${inner.join('')}${subs.map(x => `<h3>${inline(x.title)}</h3>${x.html.join('')}`).join('')}</div>
     </div></section>`;
   }).join('');
 
   // ---- the opening ----
+  const chips = (list) => `<div class="svc-options">${list.map(([label, price]) =>
+    `<span class="svc-opt"><span class="svc-opt-label">${esc(label)}</span><span class="svc-opt-price">${esc(priceAUD(content, price))}</span></span>`).join('')}</div>`;
   const prices = meta.prices && attempt('the price', () => {
+    if (meta.prices === 'vouchers') {
+      const of = (kind) => (content.vouchers.options || []).filter(o => o.id.startsWith(kind)).map(o => o.amount);
+      const reading = of('reading'), reiki = of('reiki');
+      if (!reading.length && !reiki.length) throw new Missing('voucher amounts');
+      return chips([...(reading.length ? [['Readings from', Math.min(...reading)]] : []), ...(reiki.length ? [['Reiki', Math.min(...reiki)]] : [])]);
+    }
     const s = content.services.find(x => x.id === meta.prices);
     if (!s || !(s.options || []).length) throw new Missing(`prices for ${meta.prices}`);
-    return `<div class="svc-options">${s.options.map(o =>
-      `<span class="svc-opt"><span class="svc-opt-label">${esc(o.label)}</span><span class="svc-opt-price">${esc(priceAUD(content, o.price))}</span></span>`).join('')}</div>`;
+    return chips(s.options.map(o => [o.label, o.price]));
   });
+  const said = meta.quote ? attempt('the quote at the top', () => quote(resolve(content, meta.quote.replace(/^\{\{|\}\}$/g, '')).value,
+    html.includes('id="reviews"') ? '<a href="#reviews">Read more reviews</a>' : '')) : '';
+  const sample = !heroImage && meta.sample ? parts[meta.sample] || '' : '';
   const line = (key) => meta[key] ? attempt(`the ${key}`, () => fillText(content, meta[key])) : '';
   const eyebrow = line('eyebrow'), lead = line('lead');
   const opening = `
-    <section class="page-hero${heroImage ? ' has-photo' : ''}"><div class="container page-hero-grid">
+    <section class="page-hero${heroImage ? ' has-photo' : sample ? ' has-sample' : ''}"><div class="container page-hero-grid">
       <div class="page-hero-words">
         <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="./">Home</a></li><li aria-current="page">${esc(meta.crumb)}</li></ol></nav>
         ${eyebrow ? `<p class="eyebrow"><span class="dot"></span> ${esc(eyebrow)}</p>` : ''}
-        <h1>${esc(meta.h1)}</h1>
+        <h1>${twoTone(meta.h1)}</h1>
         ${lead ? `<p class="page-lead">${em(lead)}</p>` : ''}
         ${prices || ''}
+        ${meta.where ? `<p class="page-where">${inline(meta.where)}</p>` : ''}
         <div class="hero-ctas">${button()}</div>
+        ${said}
       </div>
-      ${heroImage ? photo(...heroImage, true) : ''}
+      ${heroImage ? photo(...heroImage, { eager: true }) : sample}
     </div></section>`;
 
   return { main: opening + html, faq };
 }
+
+// Where a booking button goes. `format: online` in the front matter ticks Online as well.
+export const bookHref = (meta, key) => `./?book=${esc(key)}${meta.format === 'online' ? '&amp;format=online' : ''}#book`;
 
 // The same words a visitor reads, without the markup. Used for the FAQ schema.
 export function toText(html) {

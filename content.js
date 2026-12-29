@@ -625,7 +625,7 @@ const base = {
   whereIAm: {
     title: "Where I am",
     intro: "I see people in Gilston, in the Gold Coast Hinterland.",
-    drive: "From Nerang it is under 10 minutes by car. From Mudgeeraba it is about 15 minutes. Allow about 10 minutes from Worongary, and about 20 minutes from Robina.",
+    drive: "It is under 10 minutes by car from Nerang, about 10 to 15 from Worongary, about 15 from Mudgeeraba and about 20 from Robina.",
     far: "If that's too far to drive, we can do your reading by video. For Reiki, you do need to come to me."
   },
 

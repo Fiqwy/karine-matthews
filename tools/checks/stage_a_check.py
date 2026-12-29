@@ -28,8 +28,8 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASELINE = os.path.join(HERE, 'stage_a_baseline.json')
-ADDED = '.more-links,.welcome-who,.where-i-am,.footer-pages'
-ADDED_IDS = {'welcomeWho', 'journeyMore', 'vouchersMore', 'whereIAm', 'footerPages'}
+ADDED = '.more-links,.welcome-who,.where-i-am,.footer-pages,#voucherAmountNote'
+ADDED_IDS = {'welcomeWho', 'journeyMore', 'vouchersMore', 'whereIAm', 'footerPages', 'voucherAmountNote'}
 SIZES = ((390, 664), (1440, 900))
 LOCAL = ('localhost', '127.0.0.1', '::1')
 
@@ -125,7 +125,7 @@ def main():
                 name = f'{size[0]}x{size[1]}-{motion}'
                 ctx, page, outside, errors, posts = open_page(browser, base, size, motion)
                 page.goto(base + '/', wait_until='load')
-                c.ok(page.evaluate('s=>document.querySelectorAll(s).length', ADDED) == 8, f'{name}: the additions to the homepage are not all there')
+                c.ok(page.evaluate('s=>document.querySelectorAll(s).length', ADDED) == 9, f'{name}: the additions to the homepage are not all there')
                 page.add_style_tag(content=ADDED + '{display:none!important}'); page.wait_for_timeout(4500)
                 height = page.evaluate('document.documentElement.scrollHeight')
                 for y in range(0, height, 500):

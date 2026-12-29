@@ -338,8 +338,10 @@ function gatherings(c, o) {
   ];
 }
 // Opens a text to her with the enquiry started. Also the button on the parties page.
+// The message leaves a line for each thing she needs to know, so nobody has to remember them.
+export const partySms = (c) => smsLink(c, `Hi Karine! ${c.gatherings.cta.intro}\nDate: \nSuburb: \nGuests: \nOccasion: \nMy name: `);
 export const partyButton = (c) =>
-  `<a class="btn btn-primary" href="${esc(bookingSms(c, c.gatherings.cta.intro))}">${esc(c.gatherings.cta.label)} ${ARROW}</a>`;
+  `<a class="btn btn-primary" href="${esc(partySms(c))}">${esc(c.gatherings.cta.label)} ${ARROW}</a>`;
 
 // ---- GIFT VOUCHERS ----
 // Denominations are her REAL session prices, plus a free amount. There is no

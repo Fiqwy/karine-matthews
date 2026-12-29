@@ -38,7 +38,7 @@ CLS = """window.__cls=0;try{new PerformanceObserver(l=>l.getEntries().forEach(e=
 # Every piece of text a visitor needs, and whether they could actually see it.
 UNSEEN = r"""()=>{const bad=[];let n=0;
   const walk=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);
-  const skip='[hidden],noscript,script,style,.overture,.faq-a,.booking-form,.disclose-toggle,.voice-more,.tagline-dot,.voices-cta-sr';   // the last two are out of sight by design
+  const skip='[hidden],noscript,script,style,.overture,.faq-a,.booking-form,.disclose-toggle,.voice-more,.tagline-dot,.voices-cta-sr,.or-call,.voucher-sample';   // the last four are out of sight by design, some only on a phone
   while(walk.nextNode()){const t=walk.currentNode,p=t.parentElement; if(!t.data.trim()||p.closest(skip)) continue; n++;
     const r=document.createRange(); r.selectNodeContents(t); const b=r.getBoundingClientRect(); let ok=b.width>0&&b.height>0;
     for(let e=p;e&&ok;e=e.parentElement){const s=getComputedStyle(e); if(s.visibility==='hidden'||s.display==='none'||+s.opacity<0.1) ok=false;

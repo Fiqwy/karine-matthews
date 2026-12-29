@@ -5,7 +5,12 @@
 //   {{content: services[reiki].options[60 minutes].price}}   a value. [name] finds a list
 //                                                            entry by id, step, heading, label or title
 //   {{faq: What is Reiki like?}}                             the answer to one of her questions
-//   {{review: Leisa O. | google}}                            one of the public reviews
+//   {{review: Karen P. | facebook}}                          one of the public reviews, whole
+//   {{quote: Karen P. | facebook | Her exact words. | note}}  part of one, set large. The words must be
+//                                                            in the review letter for letter, or it is left
+//                                                            out. The note is optional ("about a reading").
+//   … | without Some exact words.                            on content or faq: leaves those words out,
+//                                                            for a sentence the page says elsewhere
 //
 // ⚠️ She can rename a question or take a review down in her dashboard. A token that finds
 // nothing throws Missing, which the renderer catches: that block is left out and the build
@@ -30,20 +35,22 @@ export function lookup(content, path) {
 }
 
 export function resolve(content, token) {
-  const [, kind, arg] = token.match(/^(\w+):\s*(.*)$/s) || [];
-  if (kind === 'content') return { kind, value: fill(content, lookup(content, arg.trim())) };
+  const [, kind, whole] = token.match(/^(\w+):\s*(.*)$/s) || [];
+  const [arg, without] = /^(content|faq)$/.test(kind) ? whole.split(/ \| without /) : [whole || ''];
+  const trim = (v) => (without && typeof v === 'string') ? v.replace(without, '').replace(/ {2,}/g, ' ').trim() : v;
+  if (kind === 'content') return { kind, value: trim(fill(content, lookup(content, arg.trim()))) };
   if (kind === 'faq') {
     const f = content.faq.find(x => x.q.trim() === arg.trim());
     if (!f || !f.a) throw new Missing(`{{${token}}}`);
-    return { kind: 'content', value: f.a };
+    return { kind: 'content', value: trim(f.a) };
   }
-  if (kind === 'review') {
-    const [author, source] = arg.split('|').map(s => s.trim());
+  if (kind === 'review' || kind === 'quote' || kind === 'karine') {
+    const [author, source, words, note] = arg.split('|').map(s => s.trim());
     const q = publicQuotes(content).find(x => x.author === author && x.source === source);
-    if (!q) throw new Missing(`{{${token}}}`);
-    return { kind, value: q };
+    if (!q || (words && !q.quote.includes(words))) throw new Missing(`{{${token}}}`);
+    return { kind, value: words ? { ...q, words, note } : q };
   }
-  if (kind === 'button' || kind === 'block') return { kind, value: arg.trim() };
+  if (kind === 'button' || kind === 'block' || kind === 'style') return { kind, value: arg.trim() };
   throw new Error(`Unknown token {{${token}}}`);        // a typing mistake of ours, so do stop
 }
 

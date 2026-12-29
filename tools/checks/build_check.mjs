@@ -47,6 +47,11 @@ proof.forEach(f => ok(same(f), `${f} (Search Console verification) is missing or
 // ---- 3. Every page ----
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
+// Everything she can edit, as one run of plain words, whatever its line breaks.
+const { overrides } = await import(pathToFileURL(join(DIST, 'content.client.js')).href);
+const hersFlat = squash((function flat(v) {
+  return typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(flat).join(' \n ') : '';
+})(overrides));
 const textOf = (html) => squash(decode(html.replace(/^[\s\S]*?<body/, '<body').replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ')
   .replace(/<\/?(a|strong|em)\b[^>]*>/g, '').replace(/<[^>]+>/g, ' ')));
 const one = (html, re) => { const m = [...html.matchAll(re)]; return m.length === 1 ? decode(m[0][1]) : null; };
@@ -119,7 +124,7 @@ for (const f of pages) {
 
   // Every booking link names a session the form knows, and brings the form into view.
   refs.filter(([, r]) => r.includes('?book=')).forEach(([, r]) =>
-    ok(/#book$/.test(r) && bookable.has((r.match(/\?book=([^#&]*)/) || [])[1]), `${f}: ${r} is not a booking the form knows`));
+    ok(/\?book=[^#&]*(&format=online)?#book$/.test(r) && bookable.has((r.match(/\?book=([^#&]*)/) || [])[1]), `${f}: ${r} is not a booking the form knows`));
   // Every page can be reached from every other one by a plain link.
   if (indexable) pages.filter(o => o !== '404.html' && o !== f).forEach(o =>
     ok(refs.some(([k, r]) => k === 'href' && !r.includes(':') && landing(f, r) === o), `${f}: no plain link to ${o}`));
@@ -136,6 +141,16 @@ for (const f of pages) {
     const small = [...img.matchAll(/([^\s",]+) \d+w/g)].map(m => statSync(join(DIST, landing(f, m[1]))).size);
     say(statSync(join(DIST, file)).size < 130000 || small.some(x => x < 60000), `${f}: ${src} is heavy and has no smaller copy`);
   }
+
+  // Nothing is said twice in the same words. The care line is the one exception, on purpose:
+  // it belongs under the list and under the review. Her own words can repeat, so those only warn.
+  const lines = [...h.matchAll(/<(p|li)\b[^>]*>((?:(?!<\/?(?:p|li|ul|ol|div)\b)[\s\S])*)<\/\1>/g)]
+    .map(m => squash(decode(m[2].replace(/<[^>]+>/g, '')))).filter(x => x.split(' ').length >= 8 && x !== squash(content.reikiSupports.note));
+  lines.filter((x, i) => lines.indexOf(x) !== i).forEach(x => (hersFlat.includes(x) ? warn : (m) => ok(false, m))(`${f}: says this twice: "${x.slice(0, 70)}"`));
+  ok(!text.includes('These are the times I read') || h.includes('id="bkWhen"') || content.faq.some(q => q.a.includes('These are the times')), `${f}: "These are the times I read" with no times beside it`);
+  // One label, one place, in the footer.
+  const foot = [...h.slice(h.lastIndexOf('<footer')).matchAll(/<a\b[^>]*>([^<]*)<\/a>/g)].map(m => squash(decode(m[1])));
+  foot.filter((x, i) => foot.indexOf(x) !== i).forEach(x => ok(false, `${f}: "${x}" is in the footer twice`));
 
   // Structured data.
   const blocks = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);

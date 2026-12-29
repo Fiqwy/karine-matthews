@@ -71,7 +71,7 @@ def main():
                         page.locator('.faq-q').first.click()
                         c.ok(page.evaluate("document.querySelector('.faq-a').getBoundingClientRect().height") > 10, f'{name}: a question does not open')
                     if size == SIZES[1]:
-                        c.ok(page.evaluate("[...document.querySelectorAll('.nav-links a')].filter(e=>e.offsetParent).length") == 5, f'{name}: header links missing')
+                        c.ok(page.evaluate("[...document.querySelectorAll('.nav-links a')].filter(e=>e.offsetParent).length") == 6, f'{name}: header links missing')
                     for h in page.evaluate("[...document.querySelectorAll('a[href*=\"?book=\"]')].map(x=>x.getAttribute('href'))"): links.setdefault(urljoin(path, h), path)
                     quiet(name, page, outside, errors, posts); ctx.close()
             ctx = browser.new_context(viewport={'width': 390, 'height': 664}, java_script_enabled=False, service_workers='block')
@@ -87,14 +87,16 @@ def main():
         c.ok(len(links) >= 3, f'booking links found: {links}')
         for size in SIZES:
             for target, path in links.items():
-                key = re.search(r'book=([^#]*)', target)[1]; name = f'{size[0]}x{size[1]} {path} to ?book={key}'
+                key, online = re.search(r'book=([^#&]*)', target)[1], 'format=online' in target; name = f'{size[0]}x{size[1]} {path} to ?book={key}'
                 ctx, page, outside, errors, posts = open_page(browser, base, size, 'no-preference')
                 page.goto(base + path, wait_until='load')
-                page.evaluate("k=>[...document.querySelectorAll('main a')].find(a=>a.getAttribute('href').includes('?book='+k+'#book')).click()", key)
+                page.evaluate("h=>[...document.querySelectorAll('main a')].find(a=>a.getAttribute('href').endsWith(h)).click()", '?' + target.split('?')[1])
                 page.wait_for_url(re.compile(r'\?book=')); page.wait_for_timeout(3200)
                 f = page.evaluate(FORM)
                 c.ok(f['session'] == want[key] and f['onlineOff'] == (key.startswith('reiki')), f"{name}: ticked {f['session']}")
                 c.ok(abs(f['top']) <= 60 and not f['panel'], f"{name}: the form is not in view, top {f['top']}")
+                c.ok(page.evaluate("document.querySelector('input[name=format]:checked').value") == ('Online' if online else 'In person, Gilston'), f'{name}: wrong format ticked')
+                c.ok(online == (path == '/online-psychic-readings/'), f'{name}: only the online page should ask for Online')
                 quiet(name, page, outside, errors, posts); ctx.close()
 
         # The party text and the voucher order are the homepage's own, word for word.

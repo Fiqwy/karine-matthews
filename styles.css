@@ -360,7 +360,13 @@ section { padding-block: var(--gap-section); position: relative; }
   padding: 0.6rem 0; min-height: 44px; border-bottom: 1px solid var(--line); color: var(--text-primary);
 }
 .drawer a:last-of-type { border-bottom: none; }
-.drawer .btn { margin-top: 1.4rem; align-self: flex-start; color: var(--on-gold); }
+/* `.drawer a` is written for the menu's big serif links and used to win over .btn, which left
+   this button with no side padding and the wrong typeface. These are .btn's own values. */
+.drawer a.btn {
+  margin-top: 1.4rem; align-self: flex-start; color: var(--on-gold); border-bottom: 0;
+  padding: 1rem 1.6rem; min-height: 48px;
+  font-family: var(--font-body); font-weight: 600; font-size: 1rem; letter-spacing: 0.02em;
+}
 
 /* -------- HERO (golden hour) -------- */
 .hero {
@@ -2012,9 +2018,11 @@ body::after {
 /* Until the web fonts arrive these lines are drawn in Georgia and Helvetica. The general
    stand-ins at the top of this file are matched on body text and run about 12% narrow for a
    heavy title and 10% for spaced capitals, so a title could go from two lines to three and
-   push the photo down (0.246 layout shift on a phone). These three are matched on the page
+   push the photo down (0.246 layout shift on a phone). These are matched on the page
    titles themselves. Widths here are in em, not ch, because ch changes with the font. */
 @font-face { font-family: 'Page Title Fallback'; src: local('Georgia'), local('Times New Roman'); size-adjust: 90.1%; ascent-override: 101.8%; descent-override: 24.3%; line-gap-override: 0%; }
+/* The gold italic half: the real italic is a good deal narrower than Georgia's. */
+@font-face { font-family: 'Page Title Fallback'; font-style: italic; src: local('Georgia'), local('Times New Roman'); size-adjust: 80.2%; ascent-override: 114.3%; descent-override: 27.3%; line-gap-override: 0%; }
 @font-face { font-family: 'Page Eyebrow Fallback'; src: local('Helvetica Neue'), local('Helvetica'), local('Arial'); size-adjust: 100.5%; ascent-override: 76.6%; descent-override: 22.9%; line-gap-override: 0%; }
 @font-face { font-family: 'Page Lead Fallback'; src: local('Georgia'), local('Times New Roman'); size-adjust: 82%; ascent-override: 111.8%; descent-override: 26.7%; line-gap-override: 0%; }
 .page-hero {
@@ -2027,7 +2035,7 @@ body::after {
 .page-lead {
   font-family: 'Cormorant Garamond', 'Page Lead Fallback', Georgia, serif; font-style: italic; font-weight: 500;
   font-size: clamp(1.25rem, 2vw, 1.6rem); line-height: 1.35; color: var(--gold-ink);
-  max-width: 15.008em; margin-top: 0.9rem;
+  max-width: 15.008em; margin-top: 0.9rem; text-wrap: balance;
 }
 .page-lead em { font-style: inherit; }
 .page-hero .svc-options { margin-top: 1.3rem; }
@@ -2075,8 +2083,8 @@ body::after {
 .page-step-no { font-family: var(--font-display); font-weight: 500; font-size: 2.1rem; line-height: 1; background: var(--grad-foil); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .page-steps h3 { margin: 0 0 0.25rem; font-size: 1.25rem; }
 
-.page .voices, .page .faq, .page .cta-strip { padding-block: var(--gap-section-tight); }
-.page-voices { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); max-width: 72rem; margin-inline: auto; align-items: start; }
+.page .voices, .page .faq, .page .cta-strip, .page .about, .page .supports { padding-block: var(--gap-section-tight); }
+.page-voices { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); max-width: 72rem; margin-inline: auto; align-items: stretch; }
 .page-voices--1 { max-width: 44rem; }
 .page-after { max-width: 40rem; margin: 1.8rem auto 0; text-align: center; }
 .page .faq-a .page-p { font-size: 1.04rem; line-height: 1.65; }
@@ -2084,10 +2092,75 @@ body::after {
 .page .cta-strip .page-after p { color: var(--text-muted); font-size: 1rem; }
 .cta-strip--form .vouchers-grid { text-align: left; margin-top: 2rem; }
 
+/* ---- Lifted to the homepage's standard (round B4): her two-tone headings, her dark chapters,
+   her portrait, her photos. Every piece below is a homepage piece used again. ---- */
+.page-hero h1 em, .page-row > h2 em, .page .cta-strip h2 em, .page .about-text h2 em {
+  font-style: italic; font-family: inherit;
+  background: var(--grad-foil); -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+/* The served Cormorant has upright numerals; without this "$110" reads as "$IIO". */
+.page .svc-opt-price, .page .page-table, .page .page-p, .page .bk-session-price, .page .voucher-amount { font-variant-numeric: lining-nums; }
+
+.page-where { margin-top: 0.9rem; font-size: 1rem; color: var(--text-body); }
+.or-call { display: none; align-items: center; min-height: 44px; color: var(--text-body); }
+.or-call b { margin-left: 0.35em; font-weight: 600; color: var(--gold-ink); text-decoration: underline; text-decoration-color: var(--gold-line); text-underline-offset: 4px; white-space: nowrap; }
+.page .hero-ctas, .page .cta-strip-ctas { align-items: center; }
+
+.page-quote { margin: 1.8rem 0 0; padding-top: 1.3rem; border-top: 1px solid var(--gold-line); max-width: 34rem; }
+.page-quote blockquote { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 1.28rem; line-height: 1.42; color: var(--text-primary); text-wrap: pretty; }
+.page-quote figcaption { margin-top: 0.5rem; font-size: 0.82rem; color: var(--text-muted); }
+.page-quote figcaption a { display: inline-flex; align-items: center; min-height: 44px; margin-left: 0.9rem; color: var(--gold-ink); text-decoration: underline; text-decoration-color: var(--gold-line); text-underline-offset: 4px; }
+
+.page .about-portrait { max-width: 30rem; width: 100%; }
+.page .about-text .page-quote { margin-top: 1.5rem; }
+.page .about-text p { margin-bottom: 0; }
+.page .about-text .eyebrow { margin-bottom: 1rem; }
+.page .about-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 1rem; color: var(--gold-ink); text-decoration: underline; text-decoration-color: var(--gold-line); text-underline-offset: 4px; }
+
+.page-dusk { padding-block: var(--gap-section-tight); }
+.page-dusk .section-head .page-p, .page .supports .section-head .page-p { max-width: 58ch; margin-inline: auto; }
+.page-dusk .page-p { color: var(--dusk-text-body); }
+.page-dusk .page-p a { color: var(--gold-bright); }
+.page-dusk .page-p a:hover { color: var(--dusk-text); }
+.page-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.2rem; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.page-cards > .journey-card { grid-column: span 2; width: auto; padding: 2rem; }
+.page-cards--5 > .journey-card:nth-child(n+4) { grid-column: span 3; }
+.page-dusk .page-after { color: var(--dusk-text-body); }
+.page-dusk .journey-modes { margin-top: 0; }
+
+.page-wide { margin: 0 0 clamp(1.8rem, 4vw, 3rem); border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow-deep); }
+.page-wide img { width: 100%; height: auto; aspect-ratio: 21 / 9 !important; object-fit: cover; object-position: 50% 62%; }
+
+.page .supports .supports-grid { margin-top: 0; }
+.page-words .page-photo--tall { max-width: 27rem; }
+.page-caption { padding: 0.8rem 1.1rem; font-size: 0.86rem; color: var(--text-muted); }
+
+/* The sample voucher beside the opening words, on a screen wide enough to have room for it. */
+.voucher-sample { display: none; }
+#next { scroll-margin-top: 1rem; }
+
+@media (min-width: 1025px) {
+  .or-call { display: inline-flex; }
+  .page .nav-links { gap: 1.7rem; }
+  .page .supports .supports-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page-hero.has-sample .page-hero-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+  .voucher-sample { display: block; max-width: 27rem; width: 100%; margin-inline: auto; }
+}
 @media (max-width: 1024px) {
   .page-hero.has-photo .page-hero-grid, .page-row { grid-template-columns: 1fr; }
+  .page-cards > .journey-card, .page-cards--5 > .journey-card:nth-child(n+4) { grid-column: 1 / -1; }
+  /* The form first, then the card it fills in. */
+  .page .voucher-form { order: -1; }
 }
 @media (max-width: 640px) {
   .page-hero { padding-top: 5.2rem; }
+  .page-photo--tall img, .page-wide img { aspect-ratio: 4 / 3 !important; object-fit: cover; }
+  .page .cta-strip::before { background: radial-gradient(140% 70% at 50% 0%, rgba(223, 168, 75, 0.18) 0%, transparent 70%); }
   .page-table th, .page-table td { padding: 0.85rem 0.95rem; }
+}
+@media (max-width: 380px) {
+  /* Both prices stay on one line on the smallest phones. */
+  .page-hero .svc-options { gap: 0.35rem; }
+  .page-hero .svc-opt { padding-inline: 0.65rem; gap: 0.35rem; }
 }

@@ -2,7 +2,7 @@
 url: /reiki-gold-coast/
 title: Reiki Gold Coast | Karine S. Matthews, Gilston
 description: A 60-minute Reiki session with Karine in Gilston, Gold Coast Hinterland. ${{content: services[reiki].options[60 minutes].price}}, in person only. What to wear, what it feels like and how to book.
-h1: Reiki healing on the Gold Coast, in person in Gilston
+h1: Reiki healing on the Gold Coast, *in person in Gilston*
 crumb: Reiki
 nav: Reiki
 footer: Reiki
@@ -10,10 +10,11 @@ order: 2
 eyebrow: {{content: services[reiki].name}}
 lead: {{content: reikiSupports.emotional}}
 prices: reiki
+quote: {{quote: Catherine H. | google | She is so warm and nurturing and created a safe space during my session. | about a reading}}
 book: reiki
 service: reiki
 ---
-## Reiki on the Gold Coast at a glance
+## Reiki on the Gold Coast *at a glance*
 Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[reiki].options[60 minutes].price}}. I only offer it in person, so you come to my space in Gilston.
 
 | | |
@@ -26,8 +27,12 @@ Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[
 
 <!-- image: assets/space/04-reiki-table.jpg | Karine's Reiki healing table set with a line of chakra stones -->
 
-## What is a Reiki session like?
-{{faq: What is Reiki like?}}
+{{karine: Karen P. | facebook | Karine has a beautiful, calming energy that made me feel so at ease during my reading.}}
+
+## What is a Reiki session *like?*
+{{style: centre}}
+
+{{faq: What is Reiki like? | without Reiki is a complement to, not a replacement for, medical care.}}
 
 **{{content: reikiSupports.eyebrow}}**
 
@@ -35,29 +40,29 @@ Reiki on the Gold Coast with me is a 60-minute session for ${{content: services[
 
 {{content: reikiSupports.note}}
 
-## Can Reiki replace medical care?
+## Can Reiki replace *medical care?*
 No. Please keep seeing your doctor, and keep taking anything they have given you. It is a good idea to let them know you are having Reiki.
 
-{{content: legal.docs.disclaimer.sections[About Reiki].p.0}}
+{{content: legal.docs.disclaimer.sections[About Reiki].p.1 | without It is a gentle, deeply relaxing practice, and many people simply feel calmer and lighter afterwards.}}
 
-{{content: legal.docs.disclaimer.sections[About Reiki].p.1}}
-
-## What should I wear to Reiki?
+## What should I wear *to Reiki?*
 Wear something soft and loose that you can rest in, because you stay fully clothed the whole time. You don't need to know anything about Reiki before you come.
 
-## Where do I go for Reiki?
+## Where do I go *for Reiki?*
+{{style: photo}}
+
 You come to me in Gilston, in the Gold Coast Hinterland. {{content: whereIAm.drive}}
 
 <!-- image: assets/space/07-room.jpg | Karine's sacred reading room in Gilston -->
 
-## What a Reiki client says
-Leisa first came to me for a reading, then came back for Reiki. These are Leisa's own words, from Google.
+## What it is like *to spend time with me*
+Shontelle came to me for a reading, not for Reiki. These are Shontelle's own words, from Facebook.
 
-{{review: Leisa O. | google}}
+{{review: Shontelle A. | facebook}}
 
 {{content: reikiSupports.note}}
 
-## Questions people ask about Reiki
+## Questions people ask *about Reiki*
 
 ### How many Reiki sessions do I need?
 That is up to you. You book one session at a time, and you are welcome to come back if you feel drawn to it. I do not promise a result from one session, or from many.
@@ -79,7 +84,7 @@ Reiki is one kind of energy healing, and it is the kind I offer. Other people ma
 
 {{content: booking.payment.methods}}
 
-## Book Reiki
+## Book *Reiki*
 Reiki will already be chosen for you. Tick the days that suit you, then press send. Your booking comes straight to me, and I will text you back to find a time.
 
 {{content: legal.docs.terms.sections[Booking a session].p.1}}

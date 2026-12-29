@@ -722,11 +722,15 @@ function wireBooking() {
   // /?book=reiki#book (the #book part brings the form into view). The names it accepts are
   // the `keys` in bookingSessions(). Anything else is ignored. This only ticks the box: it
   // never submits or sends.
-  const wanted = new URLSearchParams(location.search).get('book');
+  // Add &format=online (before the #) for a reading by video: it ticks Online, which shows the
+  // platforms, exactly as a tap would. Reiki is in person only, so there it is ignored.
+  const asked = new URLSearchParams(location.search);
+  const wanted = asked.get('book');
   const linked = wanted && sessions.find(s => s.keys.includes(wanted));
   if (linked) {
     const box = $$('input[name="session"]', wrap).find(r => r.value === linked.id);
     if (box) { box.checked = true; applySelection(); }
+    if (asked.get('format') === 'online' && online && !online.disabled) { online.checked = true; applySelection(); }
   }
 
   // Pre-select a session when a service card's "Book" button is tapped.

@@ -79,6 +79,9 @@ export function photo(src, alt, { sizes, prerender, extra = '' } = {}) {
   return `<img src="${esc(src)}" alt="${esc(alt)}"${more}${extra ? ' ' + extra : ''}>`;
 }
 
+// Where "About Karine" goes on every page from _pages/. One line to change when she has her own page.
+export const ABOUT_HREF = './#about';
+
 // ---- EVERY PAGE, listed in the footer of every page ----
 // build.mjs passes the real list, read from _pages/, so the published site can never be
 // behind. This copy is only for the unbuilt files (her dashboard preview, local source).
@@ -89,7 +92,7 @@ export const SITE_PAGES = [
   { label: 'Reiki', href: './reiki-gold-coast/' },
   { label: 'Online readings', href: './online-psychic-readings/' },
   { label: 'Psychic parties', href: './psychic-parties-gold-coast/' },
-  { label: 'Gift vouchers', href: './gift-vouchers/' },
+  { label: 'Order a gift voucher', href: './gift-vouchers/' },
   { label: 'Your first reading', href: './guides/your-first-reading/' }
 ];
 export const pageLinks = (pages) => pages.map(p => `<a href="${esc(p.href)}">${esc(p.label)}</a>`).join('');
