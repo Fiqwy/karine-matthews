@@ -9,6 +9,9 @@
 //   {{quote: Karen P. | facebook | Her exact words. | note}}  part of one, set large. The words must be
 //                                                            in the review letter for letter, or it is left
 //                                                            out. The note is optional ("about a reading").
+//   {{drive: Tamborine Mountain}}  {{drive-line: Nerang, Robina}}  {{drive-most: near}}  {{drive-range: south}}
+//   {{drives: near}}                                         drive times, from render/drives.js only.
+//                                                            The last is a table. A list or a group name
 //   … | without Some exact words.                            on content or faq: leaves those words out,
 //                                                            for a sentence the page says elsewhere
 //
@@ -17,6 +20,7 @@
 // warns. It must never fail the build, because that would block her own publish.
 // ============================================================
 import { publicQuotes } from '../../render/home.js';
+import { driveLine, driveMost, driveRange, driveTime, drivesFor } from '../../render/drives.js';
 
 export class Missing extends Error {}
 
@@ -35,10 +39,13 @@ export function lookup(content, path) {
 }
 
 export function resolve(content, token) {
-  const [, kind, whole] = token.match(/^(\w+):\s*(.*)$/s) || [];
+  const [, kind, whole] = token.match(/^([\w-]+):\s*(.*)$/s) || [];
   const [arg, without] = /^(content|faq)$/.test(kind) ? whole.split(/ \| without /) : [whole || ''];
   const trim = (v) => (without && typeof v === 'string') ? v.replace(without, '').replace(/ {2,}/g, ' ').trim() : v;
   if (kind === 'content') return { kind, value: trim(fill(content, lookup(content, arg.trim()))) };
+  const drive = { drive: (n) => driveTime(drivesFor(n)[0]), 'drive-line': driveLine, 'drive-most': driveMost, 'drive-range': driveRange }[kind];
+  if (drive) return { kind: 'content', value: drive(whole) };
+  if (kind === 'drives') return { kind, value: drivesFor(whole) };
   if (kind === 'faq') {
     const f = content.faq.find(x => x.q.trim() === arg.trim());
     if (!f || !f.a) throw new Missing(`{{${token}}}`);
@@ -64,3 +71,12 @@ export const fillText = (content, s) => s.replace(new RegExp(TOKEN, 'g'), (_, t)
   if (kind !== 'content' || typeof value === 'object') throw new Error(`{{${t}}} cannot sit inside a line of text`);
   return String(value);
 });
+
+// For a line that must never be missing, such as a page's description: a sentence whose token
+// finds nothing is left out, and if none is left the page's own heading stands in.
+export function softText(content, s, otherwise, warn) {
+  const kept = s.split(/(?<=[.?!])\s+(?![^{]*\}\})/).filter(part => {
+    try { fillText(content, part); return true; } catch (e) { if (!(e instanceof Missing)) throw e; warn(e); return false; }
+  }).map(part => fillText(content, part)).join(' ').trim();
+  return kept || otherwise;
+}

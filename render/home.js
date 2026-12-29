@@ -24,6 +24,7 @@ import {
   SITE_PAGES, pageLinks, moreLinks, photo, photoAttrs,
   GLYPHS, SOCIAL_ICONS, CHANNEL_ICONS
 } from './html.js';
+import { WHERE_I_AM, driveLine } from './drives.js';
 
 const show = (id, on) => ({ id, attrs: { hidden: on ? null : '' } });
 const ARROW = '<span class="arrow">→</span>';
@@ -536,7 +537,8 @@ function about(c, o) {
     { id: 'aboutPhoto', attrs: { src: a.photo, alt: `${a.name}, ${a.role}`, ...photoAttrs(a.photo, SIZES.portrait, o.prerender) } },
     ...(a.eyebrow ? [{ id: 'aboutEyebrow', html: esc(a.eyebrow) }] : []),
     { id: 'aboutBio', html: paras(a.bio, 'about-bio-p') },
-    { id: 'aboutSig', html: esc(a.signature) }
+    { id: 'aboutSig', html: esc(a.signature) },
+    { id: 'aboutMore', html: moreLinks(a.more) }
   ];
 }
 
@@ -632,8 +634,9 @@ function whereIAm(c) {
   if (!w) return { ...show('whereIAm', false), html: '' };
   return { ...show('whereIAm', true), html: `
               <h3>${esc(w.title)}</h3>
-              <p>${esc(w.intro)} ${esc(w.drive)}</p>
+              <p>${esc(w.intro)} ${esc(driveLine(WHERE_I_AM))}</p>
               <p>${esc(w.far)}</p>
+              ${moreLinks(w.more)}
             ` };
 }
 

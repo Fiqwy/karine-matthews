@@ -24,6 +24,7 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { ABOUT_HREF, GLYPHS, esc, em, eyebrow as eyebrowHtml, paras, bookingSms, priceAUD, photo as picture } from '../../render/html.js';
 import { IMAGES } from '../../render/images.js';
+import { driveTime } from '../../render/drives.js';
 import { bookingSessions, faqItem, partyButton, reikiChips, voiceCard } from '../../render/home.js';
 import { TOKEN, Missing, fillText, resolve } from './tokens.mjs';
 
@@ -52,6 +53,19 @@ export function parseFile(file) {
 // rest of the templates use, and build.mjs re-points those for the page's own depth.
 const address = (href) => esc(href.startsWith('/') ? '.' + href : href);
 
+// The booking names the homepage form knows are built from each session's length. If a length is
+// ever renamed, a link falls back to the service itself, then to the form with nothing chosen.
+function bookable(content, key) {
+  const known = bookingSessions(content);
+  if (known.some(s => s.keys.includes(key))) return key;
+  const service = key.split('-')[0];
+  return known.some(s => s.keys.includes(service)) ? service : '';
+}
+const mend = (content, href) => href.replace(/\?book=([^&#]*)(&format=online)?/, (_, key, online = '') => {
+  const k = bookable(content, key);
+  return k ? `?book=${k}${online}` : '';
+});
+
 export function renderPage(content, page, parts) {
   const { meta } = page;
   const warn = (e, what) => {
@@ -61,24 +75,24 @@ export function renderPage(content, page, parts) {
   const attempt = (what, f, otherwise = '') => { try { return f(); } catch (e) { warn(e, what); return otherwise; } };
 
   // ---- words inside a line ----
+  const link = (href, words) => `<a href="${address(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ''}>${words}</a>`;
   const INLINE = /\*\*(.+?)\*\*|\[((?:\{\{.+?\}\}|[^\]])+)\]\(((?:\{\{.+?\}\}|[^)])+)\)|\{\{(.+?)\}\}/;
   function inline(s) {
     const m = s.match(INLINE);
     if (!m) return esc(s);
     const before = esc(s.slice(0, m.index)), after = s.slice(m.index + m[0].length);
     const mid = m[1] ? `<strong>${inline(m[1])}</strong>`
-      : m[2] ? `<a href="${address(fillText(content, m[3]))}">${inline(m[2])}</a>`
+      : m[2] ? link(mend(content, fillText(content, m[3])), inline(m[2]))
       : esc(fillText(content, m[0]));
     return before + mid + inline(after);
   }
 
   // ---- buttons ----
   const sessions = bookingSessions(content);
-  function bookButton(key) {
-    const s = sessions.find(x => x.keys.includes(key));
-    if (!s) throw new Error(`${meta.url}: "${key}" is not a booking the form knows`);
-    const label = content.services.find(x => x.id === s.serviceId).cta.label;
-    return `<a href="${bookHref(meta, key)}" class="btn btn-primary">${esc(label)} ${ARROW}</a>`;
+  function bookButton(key, look = 'btn-primary') {
+    const s = sessions.find(x => x.keys.includes(bookable(content, key)));
+    const label = s ? content.services.find(x => x.id === s.serviceId).cta.label : 'Book a session';
+    return `<a href="${bookHref(content, meta, key)}" class="btn ${look}">${esc(label)} ${look === 'btn-primary' ? ARROW : ''}</a>`;
   }
   const button = () => {
     if (meta.book) return bookButton(meta.book);
@@ -92,12 +106,16 @@ export function renderPage(content, page, parts) {
   // The last button of the page: `close` and `close_link` when they differ from the first.
   const closingButtons = () => {
     if (!meta.close) return button() + (meta.book ? textButton() : '');
+    // `close_link: book reiki` is a second booking button; otherwise 'Label | /address/'.
+    const too = meta.close_link.match(/^book (\S+)$/);
+    if (too) return bookButton(meta.close) + bookButton(too[1], 'btn-ghost');
     const [label, href] = meta.close_link.split('|').map(x => x.trim());
     return `${bookButton(meta.close)}<a href="${address(href)}" class="btn btn-ghost">${esc(label)}</a>`;
   };
 
   // ---- photos ----
-  const photo = (src, alt, { eager, caption } = {}) => {
+  const photo = (from, alt, { eager, caption } = {}) => {
+    const src = fillText(content, from);                     // {{content: about.photo}} follows her own choice of photo
     const extra = `${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"`;
     const tall = IMAGES[src] && IMAGES[src][1] > IMAGES[src][0];
     return `<figure class="page-photo${tall ? ' page-photo--tall' : ''}">${picture(src, alt, { sizes: `(max-width: 1024px) 92vw, ${eager ? 540 : 680}px`, prerender: true, extra })}${caption ? `<figcaption class="page-caption">${inline(caption)}</figcaption>` : ''}</figure>`;
@@ -132,11 +150,15 @@ export function renderPage(content, page, parts) {
     const head = cells(rows[0]);
     const body = rows.slice(2).map(r => attempt('a table row', () => {
       const [first, ...rest] = cells(r).map(inline);
-      return `<tr><th scope="row">${first}</th>${rest.map(x => `<td>${x}</td>`).join('')}</tr>`;
+      const figure = (x, i) => /^\$/.test(x) || (rest.length === 1 && toText(x).length <= 28);   // short facts stand out, sentences do not
+      return `<tr><th scope="row">${first}</th>${rest.map((x, i) => `<td${figure(x, i) ? ' class="is-figure"' : ''}>${x}</td>`).join('')}</tr>`;
     })).join('');
     if (!body) throw new Missing('every row of a table');
     return `<table class="page-table">${head.some(Boolean) ? `<thead><tr>${head.map(h => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body}</tbody></table>`;
   }
+  const driveTable = (list) => `<table class="page-table page-table--drives"><thead><tr><th scope="col">Suburb</th><th scope="col">Drive</th><th scope="col">Usual way in</th></tr></thead><tbody>${list.map(d =>
+    `<tr><th scope="row">${esc(d.suburb)}</th><td class="is-figure">${esc(driveTime(d))}</td><td>${esc(way(d))}</td></tr>`).join('')}</tbody></table>`;
+  const way = (d) => { const s = [d.via, d.far].filter(Boolean).join(', '); return s[0].toUpperCase() + s.slice(1); };
   // The homepage's dark cards with their gold numerals.
   const stepCards = (list) => `<ol class="page-cards page-cards--${list.length}">${list.map(s =>
     `<li class="journey-card"><div class="journey-step" aria-hidden="true">${esc(s.step)}</div><h3 class="journey-card-title">${esc(s.title)}</h3><p class="journey-card-body">${esc(s.body)}</p></li>`).join('')}</ol>`;
@@ -166,6 +188,7 @@ export function renderPage(content, page, parts) {
       }
       if (kind === 'review') return { review: value };
       if (kind === 'quote') return quote(value);
+      if (kind === 'drives') return driveTable(value);
       return typeof value === 'object' ? listed(alone[1], value) : paras(value, 'page-p');
     }
     return `<p class="page-p">${inline(b)}</p>`;
@@ -278,7 +301,7 @@ export function renderPage(content, page, parts) {
   const opening = `
     <section class="page-hero${heroImage ? ' has-photo' : sample ? ' has-sample' : ''}"><div class="container page-hero-grid">
       <div class="page-hero-words">
-        <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="./">Home</a></li><li aria-current="page">${esc(meta.crumb)}</li></ol></nav>
+        <nav class="crumbs" aria-label="Breadcrumb"><ol>${page.trail.map((t, i) => i === page.trail.length - 1 ? `<li aria-current="page">${esc(t.name)}</li>` : `<li><a href="./${esc(t.path)}">${esc(t.name)}</a></li>`).join('')}</ol></nav>
         ${eyebrow ? `<p class="eyebrow"><span class="dot"></span> ${esc(eyebrow)}</p>` : ''}
         <h1>${twoTone(meta.h1)}</h1>
         ${lead ? `<p class="page-lead">${em(lead)}</p>` : ''}
@@ -294,7 +317,7 @@ export function renderPage(content, page, parts) {
 }
 
 // Where a booking button goes. `format: online` in the front matter ticks Online as well.
-export const bookHref = (meta, key) => `./?book=${esc(key)}${meta.format === 'online' ? '&amp;format=online' : ''}#book`;
+export const bookHref = (content, meta, key) => esc('.' + mend(content, `/?book=${key}${meta.format === 'online' ? '&format=online' : ''}#book`));
 
 // The same words a visitor reads, without the markup. Used for the FAQ schema.
 export function toText(html) {

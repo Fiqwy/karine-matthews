@@ -15,7 +15,7 @@ button: Order a voucher | #next
 script: voucher-page.js
 ---
 ## Which psychic reading gift voucher *should I choose?*
-A psychic reading gift voucher can be for 30 or 60 minutes. You can also give Reiki, or any amount in whole dollars. If you're not sure what they would like, choose an amount and let them pick the session.
+A psychic reading gift voucher can be for 30 or 60 minutes. You can also give Reiki, or any amount in whole dollars. If you're not sure what they would like, choose an amount and let them pick the session. You can also read [what a psychic reading costs](/guides/psychic-reading-cost/) first.
 
 | Voucher | Amount |
 |---|---|

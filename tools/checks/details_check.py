@@ -36,6 +36,11 @@ MUST = {   # what makes each page hers: the portrait, the dark chapter, the wide
     'psychic-parties-gold-coast': ('.page-dusk .journey-step', '.page-photo'),
     'gift-vouchers': ('.page-dusk .journey-step', '.page-hero .svc-options', '.voucher-sample'),
     'your-first-reading': ('#karine img', '.page-dusk .journey-step'),
+    'areas': ('#karine img', '.page-table--drives', '.page-dusk .page-table', '.page-hero .page-photo img'),
+    'about': ('.page-hero img[src*="about/"]', 'img[src*="expo/"]', '.page-wide img', '.page-dusk .journey-step', '#reviews .voice-card'),
+    'guides': ('.guide-list a[href*="your-first-reading"]', '.guide-list a[href*="psychic-reading-cost"]', '.guide-list a[href*="clairvoyant"]'),
+    'psychic-reading-cost': ('.page-dusk', '.page-hero .svc-options'),
+    'psychic-medium-clairvoyant-tarot': ('.page-dusk', '.page-table'),
 }
 
 
@@ -83,13 +88,18 @@ def main():
                 page.evaluate("document.querySelector('#burger').click()"); page.wait_for_timeout(500)
                 d, g = page.evaluate(BUTTON)
                 c.ok(d == g and float(d[0][:-2]) >= 20, f'{path} {w}: menu button {d} is not like the others {g}')
-                c.ok(page.evaluate("(()=>{const r=document.querySelector('#drawer a.btn').getBoundingClientRect();return r.height>=44&&r.right<=innerWidth})()"), f'{path} {w}: menu button does not fit')
+                c.ok(page.evaluate("(()=>{const r=document.querySelector('#drawer a.btn').getBoundingClientRect();return r.height>=44&&r.right<=innerWidth&&r.bottom<=innerHeight})()"), f'{path} {w}: menu button does not fit on the first screen')
                 if path != '/':
                     c.ok(page.locator('h1').count() == 1 and re.sub(r'\s+', ' ', page.inner_text('h1')).strip() == pages[path], f'{path}: h1 reads "{page.inner_text("h1")}"')
                     c.ok(page.locator('h1 em').count() == 1, f'{path}: the heading has lost its gold half')
                     c.ok('About Karine' in page.inner_text('#drawer'), f'{path}: no About Karine in the menu')
                     for s in MUST.get(path.strip('/').split('/')[-1], ()): c.ok(page.locator(s).count() > 0, f'{path}: {s} is missing')
                 ctx.close()
+
+        ctx, page, *_ = open_page(browser, built, (360, 664), 'reduce'); page.goto(built + '/areas/', wait_until='load'); page.wait_for_timeout(300)
+        rows = page.evaluate("[...document.querySelectorAll('.page-table--drives tbody tr')].map(r=>[...r.children].map(c=>c.innerText.trim()))")
+        c.ok(len(rows) == 18 and len({r[0] for r in rows}) == 18 and all(len(r) == 3 and all(r) and re.search('minutes|hour', r[1]) for r in rows), f'/areas/: drive tables hold {len(rows)} rows')
+        c.ok(page.locator('iframe').count() == 0, '/areas/: something is embedded'); ctx.close()
 
         # On a wide screen a text button always has the number beside it.
         for path in ('/psychic-parties-gold-coast/', '/gift-vouchers/', '/psychic-readings-gold-coast/', '/reiki-gold-coast/', '/online-psychic-readings/'):

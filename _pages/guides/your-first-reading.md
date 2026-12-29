@@ -5,7 +5,8 @@ description: What happens in a psychic or mediumship reading, how to get ready a
 h1: How to prepare *for your first psychic reading*
 crumb: Your first reading
 footer: Your first reading
-order: 6
+menu: no
+order: 9
 eyebrow: Your first reading
 lead: Two small things to do, and nothing to be nervous about.
 button: Readings and prices | /psychic-readings-gold-coast/
@@ -43,12 +44,14 @@ Here are some you could bring:
 - What should I think about before I make this choice?
 - Is there a message for me from someone I have lost?
 
+That last one is for a medium. Here is [the difference between a psychic and a medium](/guides/psychic-medium-clairvoyant-tarot/), and I do both.
+
 You do not need a question at all. For anything to do with your health, the law or your money, please ask someone trained in it.
 
 {{content: legal.docs.disclaimer.sections[Not a substitute for professional advice].p.0}}
 
 ## How long does *a psychic reading last?*
-My readings go for 30 minutes, which is ${{content: services[readings].options[30 minutes].price}}, or 60 minutes, which is ${{content: services[readings].options[60 minutes].price}}. You choose when you book. The shorter one suits a single question. The longer one gives you more time if you have a few.
+My readings go for 30 minutes, which is ${{content: services[readings].options[30 minutes].price}}, or 60 minutes, which is ${{content: services[readings].options[60 minutes].price}}. You choose when you book. The shorter one suits a single question. The longer one gives you more time if you have a few. There is more in my guide to [what a reading costs](/guides/psychic-reading-cost/).
 
 ## What can a reading *not promise?*
 {{content: legal.docs.disclaimer.sections[No outcome is promised].p.0}}

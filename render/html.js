@@ -79,8 +79,8 @@ export function photo(src, alt, { sizes, prerender, extra = '' } = {}) {
   return `<img src="${esc(src)}" alt="${esc(alt)}"${more}${extra ? ' ' + extra : ''}>`;
 }
 
-// Where "About Karine" goes on every page from _pages/. One line to change when she has her own page.
-export const ABOUT_HREF = './#about';
+// Where the portrait block on every page from _pages/ links to.
+export const ABOUT_HREF = './about/';
 
 // ---- EVERY PAGE, listed in the footer of every page ----
 // build.mjs passes the real list, read from _pages/, so the published site can never be
@@ -93,7 +93,12 @@ export const SITE_PAGES = [
   { label: 'Online readings', href: './online-psychic-readings/' },
   { label: 'Psychic parties', href: './psychic-parties-gold-coast/' },
   { label: 'Order a gift voucher', href: './gift-vouchers/' },
-  { label: 'Your first reading', href: './guides/your-first-reading/' }
+  { label: 'The drive from your suburb', href: './areas/' },
+  { label: 'About Karine', href: './about/' },
+  { label: 'Guides', href: './guides/' },
+  { label: 'Your first reading', href: './guides/your-first-reading/' },
+  { label: 'What a reading costs', href: './guides/psychic-reading-cost/' },
+  { label: 'Psychic or medium?', href: './guides/psychic-medium-clairvoyant-tarot/' }
 ];
 export const pageLinks = (pages) => pages.map(p => `<a href="${esc(p.href)}">${esc(p.label)}</a>`).join('');
 

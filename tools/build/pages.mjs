@@ -12,15 +12,19 @@
 //   h1           the heading                crumb        its name in the breadcrumb
 //   nav          its name in the header menu (leave out to keep it off the menu)
 //   footer       its name in the footer list of all pages and the phone menu
+//   menu         no keeps it out of the phone menu (single guides: the Guides page is there)
 //   order        its place in both
 //   eyebrow, lead, prices    the small line, the gold line and the price chips at the top
 //   where, quote  a plain line under the prices, and a {{quote: …}} under the first button
 //   sample       a part to stand beside the words when there is no photo (voucher-sample)
 //   book         a booking the homepage form knows: readings-30, readings-60, reiki …
 //   format       online: every booking button also ticks Online
-//   close, close_link   the last booking button and the link beside it, when not the same as the first
+//   close, close_link   the last booking button and the link beside it ('Label | /address/', or
+//                'book reiki' for a second booking), when not the same as the first
+// A page whose address sits inside another's ('/guides/…') gets that page in its breadcrumb.
 //   button       instead of book: 'party', or 'Label | /address/'
 //   service      for the structured data: readings, reiki, online or parties
+//   about        yes for the page about Karine herself
 //   article      yes for a guide            script   one more module the page needs
 //   index        no keeps it out of search  closing  no when the last section is an ordinary one
 //
@@ -40,13 +44,14 @@
 // ============================================================
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ABOUT_HREF, SITE_PAGES, esc, legalKeys, priceAUD } from '../../render/html.js';
+import { SITE_PAGES, esc, legalKeys, priceAUD } from '../../render/html.js';
 import { homeOps, partySms } from '../../render/home.js';
 import { legalOps, siteFooter } from '../../render/legal.js';
 import { homeGraph, legalGraph, pageGraph } from '../../render/schema.js';
 import { applyOps, outer, stripComments } from './html.mjs';
+import { firstPublished, lastChanged } from './dates.mjs';
 import { bookHref, parseFile, plainTitle, renderPage, toText } from './page.mjs';
-import { fillText } from './tokens.mjs';
+import { softText } from './tokens.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const warn = (m) => console.warn(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'WARNING '}${m}`);
@@ -56,7 +61,7 @@ function shell(content, files, page, main, year, list) {
   const { meta } = page;
   const party = meta.button === 'party';
   const first = meta.book || meta.close;
-  const book = party ? esc(partySms(content)) : first ? bookHref(meta, first) : './#book';
+  const book = party ? esc(partySms(content)) : first ? bookHref(content, meta, first) : './#book';
   const bookLabel = party ? 'Ask about a party' : 'Book a session';
   const here = (f) => f === page ? ' aria-current="page"' : '';
   const link = (f, label) => `<a href=".${esc(f.meta.url)}"${here(f)}>${esc(label)}</a>`;
@@ -70,7 +75,6 @@ function shell(content, files, page, main, year, list) {
       <nav aria-label="Primary">
         <ul class="nav-links">${files.filter(f => f.meta.nav).map(f => `
           <li>${link(f, f.meta.nav)}</li>`).join('')}
-          <li><a href="${ABOUT_HREF}">About Karine</a></li>
         </ul>
       </nav>
       <div class="nav-cta">
@@ -83,9 +87,8 @@ function shell(content, files, page, main, year, list) {
   </header>
 
   <div class="drawer" id="drawer" aria-hidden="true" inert>
-    <a href="./">Home</a>${files.filter(f => f.meta.footer).map(f => `
+    <a href="./">Home</a>${files.filter(f => f.meta.footer && f.meta.menu !== 'no').map(f => `
     ${link(f, f.meta.footer)}`).join('')}
-    <a href="${ABOUT_HREF}">About Karine</a>
     <a href="${book}" class="btn btn-primary">${bookLabel}</a>
   </div>
 
@@ -101,13 +104,19 @@ function shell(content, files, page, main, year, list) {
 </body>`;
 }
 
+// Her prices can change under a description, so a sentence that no longer resolves is left out.
+const describe = (content, page) => softText(content, page.meta.description, plainTitle(page.meta.h1),
+  (e) => warn(`${page.meta.url}: ${e.message} was not found, so that part of its description is left out`));
+
 function fromFile(content, files, page, year, list, parts) {
   const { meta } = page;
   const path = meta.url.replace(/^\//, '');
   const flat = path.endsWith('.html');
-  const { main, faq } = renderPage(content, page, parts);
+  const inside = files.filter(f => f !== page && f.meta.url !== '/' && meta.url.startsWith(f.meta.url));
+  const trail = [{ name: 'Home', path: '' }, ...inside.map(f => ({ name: f.meta.crumb, path: f.meta.url.slice(1) })), { name: meta.crumb, path }];
+  const { main, faq } = renderPage(content, { ...page, trail }, parts);
   const url = content.schema.url + path;
-  const description = fillText(content, meta.description);
+  const description = describe(content, page);
   // The first words of the page, for the schema, so it can never say more than the page does.
   const summary = toText((main.match(/<p class="page-p">([\s\S]*?)<\/p>/) || [])[1] || '');
   const index = meta.index !== 'no';
@@ -123,7 +132,8 @@ function fromFile(content, files, page, year, list, parts) {
     holds: 'main',
     entry: ['page.js', ...(meta.script ? [meta.script] : [])],
     head: { title: meta.title, description },
-    graph: index ? pageGraph(content, { url, h1: plainTitle(meta.h1), crumb: meta.crumb, description, summary, service: meta.service, article: meta.article === 'yes', faq }) : null
+    graph: index ? pageGraph(content, { url, h1: plainTitle(meta.h1), trail, description, summary, service: meta.service,
+      article: meta.article === 'yes', about: meta.about === 'yes', dates: { published: firstPublished(page.file), changed: lastChanged([page.file]) }, faq }) : null
   };
 }
 
@@ -150,6 +160,10 @@ export function sitePages(content, year) {
         <span class="voucher-line"><span class="voucher-line-label">${esc(v.preview.fromLabel)}</span><span class="voucher-line-value is-blank">${esc(v.preview.fromPlaceholder)}</span></span></div>
       </div></div>`
   } : {};
+
+  // The guides, each with its own heading and description.
+  parts.guides = `<div class="guide-list">${files.filter(f => f.meta.article === 'yes').map(f =>
+    `<article class="svc-card"><h3 class="svc-name"><a href=".${esc(f.meta.url)}">${esc(plainTitle(f.meta.h1))}</a></h3><p class="page-p">${esc(describe(content, f))}</p></article>`).join('')}</div>`;
 
   return [
     {

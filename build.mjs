@@ -15,13 +15,13 @@
 // dashboard preview serves the repo files as they are.
 // ============================================================
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { content } from './content.js';
 import { esc } from './render/html.js';
 import { jsonLd } from './render/schema.js';
+import { lastChanged } from './tools/build/dates.mjs';
 import { applyOps, byId, rebase, stripComments } from './tools/build/html.mjs';
 import { sitePages } from './tools/build/pages.mjs';
 
@@ -149,18 +149,10 @@ function buildPage(page) {
 // ------------------------------------------------------------
 // SITEMAP. "Last changed" is the last commit that touched the page's own sources.
 // ------------------------------------------------------------
-function lastmod(page) {
-  try {
-    const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    // Half a history would date every page to the newest commit. No date beats a wrong one.
-    if (git('rev-parse', '--is-shallow-repository') === 'true') return '';
-    return git('log', '-1', '--format=%cI', '--', ...page.sources);
-  } catch (_) { return ''; }
-}
 function sitemap(pages) {
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     pages.filter(p => p.index).map(p => {
-      const date = lastmod(p);
+      const date = lastChanged(p.sources);
       if (!date) console.warn(`No commit date for ${p.file}: left out of the sitemap entry`);
       return `  <url>\n    <loc>${esc(ORIGIN + p.path)}</loc>\n${date ? `    <lastmod>${date}</lastmod>\n` : ''}  </url>\n`;
     }).join('') + '</urlset>\n';

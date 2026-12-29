@@ -520,6 +520,7 @@ const base = {
   },
 
   about: {
+    more: [{ label: "More about me", href: "./about/" }],     // developer-only, like the other `more` links
     name: "Karine S. Matthews",
     role: "Psychic Medium · Reiki Healer",
     eyebrow: "The heart behind every session...",
@@ -619,14 +620,14 @@ const base = {
   },
 
   // Where she is, for people deciding whether it is too far. Shown beside the booking form
-  // and on the Reiki page. ⚠️ Suburb only, never the street address. Drive times are suburb
-  // to suburb, from Google Maps on 29 Dec 2026, rounded on purpose.
+  // and on the Reiki page. ⚠️ Suburb only, never the street address. The drive times are in
+  // render/drives.js, the one place they are written down.
   // ⚠️ DRAFT 2026-12-29: needs Karine's own read and yes.
   whereIAm: {
     title: "Where I am",
     intro: "I see people in Gilston, in the Gold Coast Hinterland.",
-    drive: "It is under 10 minutes by car from Nerang, about 10 to 15 from Worongary, about 15 from Mudgeeraba and about 20 from Robina.",
-    far: "If that's too far to drive, we can do your reading by video. For Reiki, you do need to come to me."
+    far: "If that's too far to drive, we can do your reading by video. For Reiki, you do need to come to me.",
+    more: [{ label: "The drive from your suburb", href: "./areas/" }]
   },
 
   booking: {

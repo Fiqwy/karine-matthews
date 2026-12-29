@@ -4,8 +4,9 @@
 //
 // ⚠️ Rules: suburb only, never a street address. No reviews or ratings (Google gives
 // none for a business's own site). No opening hours until Karine confirms them. No
-// products until she confirms stock. Nothing that is not also on the page.
+// products until she confirms stock. Nothing that is not also on the page, or on /areas/.
 // ============================================================
+import { DRIVES } from './drives.js';
 
 const at = (content, hash) => ({ '@id': content.schema.url + hash });
 const businessRef = (content) => ({ '@type': 'LocalBusiness', ...at(content, '#business') });
@@ -17,6 +18,10 @@ function business(content, offers = []) {
   return {
     ...content.schema,
     ...at(content, '#business'),
+    // The suburbs people drive in from, as listed on /areas/. Not Brisbane: that is too far to
+    // call her area. The services say for themselves what is in person and what is online.
+    areaServed: content.schema.areaServed.concat(DRIVES.filter(d => d.suburb !== 'Brisbane city').map(d => (
+      { '@type': 'Place', name: d.suburb, containedInPlace: { '@type': 'State', name: 'Queensland' } }))),
     // Hers to change in the dashboard, so it is read from there and never typed twice.
     telephone: String(content.brand.phoneHref).replace(/^tel:/, ''),
     ...(prices.length ? { priceRange: `$${Math.min(...prices)}-$${Math.max(...prices)} AUD` } : {}),
@@ -90,16 +95,13 @@ export function graph(content, ...nodes) {
 
 // A page from _pages/. `service` is what its front matter says: a service id from
 // content.js, `online` (readings, by video) or `parties` (no price: Karine quotes each one).
-export function pageGraph(content, { url, h1, crumb, description, summary, service, article, faq }) {
+export function pageGraph(content, { url, h1, trail, description, summary, service, article, about, dates, faq }) {
   const nodes = [{
-    '@type': 'WebPage', '@id': url, url, name: h1, description, inLanguage: 'en-AU',
-    isPartOf: at(content, '#website'), about: at(content, '#business'), breadcrumb: { '@id': `${url}#breadcrumb` }
+    '@type': about ? 'AboutPage' : 'WebPage', '@id': url, url, name: h1, description, inLanguage: 'en-AU',
+    isPartOf: at(content, '#website'), about: at(content, '#business'), ...(about ? { mainEntity: at(content, '#karine') } : {}), breadcrumb: { '@id': `${url}#breadcrumb` }
   }, {
     '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`,
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: content.schema.url },
-      { '@type': 'ListItem', position: 2, name: crumb, item: url }
-    ]
+    itemListElement: trail.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name, item: content.schema.url + t.path }))
   }];
   const own = { description: summary, url };
   if (service === 'parties') {
@@ -114,10 +116,12 @@ export function pageGraph(content, { url, h1, crumb, description, summary, servi
   } else if (service) {
     nodes.push({ ...serviceNode(content, content.services.find(x => x.id === service)), ...own });
   }
+  if (about || article) nodes.push(person(content));
   if (article) {
-    nodes.push(person(content), {
+    nodes.push({
       '@type': 'Article', '@id': `${url}#article`, headline: h1, description, image: content.schema.image, inLanguage: 'en-AU',
-      author: at(content, '#karine'), publisher: at(content, '#business'), mainEntityOfPage: { '@id': url }
+      author: at(content, '#karine'), publisher: at(content, '#business'), mainEntityOfPage: { '@id': url },
+      ...(dates.published ? { datePublished: dates.published } : {}), ...(dates.changed ? { dateModified: dates.changed } : {})
     });
   }
   if (faq.length) nodes.push(faqNode(content, url, faq));

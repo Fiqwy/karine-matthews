@@ -16,7 +16,7 @@ quote: {{quote: Kel S. | facebook | She has a warm, compassionate nature and mad
 service: online
 ---
 ## How does an online *psychic reading work?*
-We meet on a video call, just you and me. You choose FaceTime, WhatsApp or Zoom when you book. I offer psychic and mediumship readings online, so you can be anywhere in Australia, or overseas.
+We meet on a video call, just you and me. You choose FaceTime, WhatsApp or Zoom when you book. I offer psychic and mediumship readings online, so you can be anywhere in Australia, or overseas. If you are not sure of the words, see [the difference between a psychic and a medium](/guides/psychic-medium-clairvoyant-tarot/).
 
 {{faq: What happens in a reading?}}
 
@@ -57,7 +57,7 @@ The main change is that we talk by video and you stay at home. The length and th
 
 {{content: journey.modes}}
 
-If you live near the Gold Coast and would rather sit with me, you can [come and see me in Gilston](/psychic-readings-gold-coast/).
+If you live near the Gold Coast and would rather sit with me, you can [come and see me in Gilston](/psychic-readings-gold-coast/). Here is [the drive from your suburb](/areas/).
 
 ## What a client says *about reading online*
 Sally has had readings with me both ways, online and in person. These are Sally's own words, from Google.

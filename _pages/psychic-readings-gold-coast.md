@@ -35,6 +35,8 @@ Choose 30 minutes if you have one question, or one part of your life you would l
 
 {{content: booking.payment.methods}}
 
+If you would like to compare, I have written a guide to [what a psychic reading costs](/guides/psychic-reading-cost/).
+
 {{karine: Catherine H. | google | She is so warm and nurturing and created a safe space during my session.}}
 
 ## What happens *in a reading?*
@@ -47,14 +49,14 @@ Choose 30 minutes if you have one question, or one part of your life you would l
 <!-- image: assets/space/02-tarot-spread.jpg | A tarot spread laid out on velvet on Karine's reading table -->
 
 ## What is the difference between *a psychic and a mediumship reading?*
-A psychic reading looks at you and the path you are on. A mediumship reading is about loved ones in spirit. You do not have to pick one before you book, because I blend both in the same session.
+A psychic reading looks at you and the path you are on. A mediumship reading is about loved ones in spirit. You do not have to pick one before you book, because I blend both in the same session. My guide explains [psychic, medium, clairvoyant and tarot](/guides/psychic-medium-clairvoyant-tarot/) in plain words.
 
 The tarot cards and the pendulum are tools I use along the way. If you are hoping for more of one thing, tell me when you book.
 
 <!-- image: assets/space/01-table.jpg | Karine's reading table with crystal spheres, tarot cards and tumbled stones -->
 
 ## Can I come in person, *or have my reading online?*
-You can do either. In-person readings are held in Gilston, in the Gold Coast Hinterland. Online readings are by FaceTime, WhatsApp or Zoom, and you can join from anywhere.
+You can do either. In-person readings are held in Gilston, in the Gold Coast Hinterland, and you can see [the drive from your suburb](/areas/). Online readings are by FaceTime, WhatsApp or Zoom, and you can join from anywhere.
 
 I do not offer readings over the phone. You can see how the video calls work on my [online readings page](/online-psychic-readings/).
 

@@ -24,6 +24,7 @@ const files = readdirSync(DIST, { recursive: true, withFileTypes: true })
   .filter(d => !d.isDirectory())
   .map(d => posix.relative(DIST, posix.join(d.parentPath || d.path, d.name)));
 const { content } = await import(pathToFileURL(join(DIST, 'content.js')).href);
+const { DRIVES } = await import(pathToFileURL(join(DIST, 'render/drives.js')).href);
 const hers = readFileSync(join(ROOT, 'content.client.js'), 'utf8');
 const isHers = (text) => hers.includes(text) || hers.includes(JSON.stringify(text).slice(1, -1));
 
@@ -31,7 +32,8 @@ const isHers = (text) => hers.includes(text) || hers.includes(JSON.stringify(tex
 const ALLOWED = [
   /^(index|404|privacy|terms|disclaimer)\.html$/, /^google[0-9a-f]+\.html$/, /^[0-9a-f]{32}\.txt$/, /^[a-z0-9-]+(\/[a-z0-9-]+)*\/index\.html$/,
   /^(analytics|script|legal|page|voucher-page|content|content\.client|sw)\.js$/, /^(render|vendor)\/[\w.-]+\.js$/,
-  /^(styles\.css|robots\.txt|sitemap\.xml|CNAME)$/, /^assets\/([\w-][\w.-]*\/)*[\w-][\w.-]*\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i
+  /^(styles\.css|robots\.txt|sitemap\.xml|CNAME)$/, /^assets\/([\w-][\w.-]*\/)*[\w-][\w.-]*\.(jpe?g|png|webp|avif|gif|svg|ico|mp4|webm|woff2)$/i,
+  /^assets\/uploads\/[^/]+\.(jpe?g|png|webp|avif|gif)$/i      // hers, whatever the file is called
 ];
 files.forEach(f => ok(ALLOWED.some(re => re.test(f)), `${f} should not be published`));
 ['index.html', '404.html', 'content.js', 'script.js', 'legal.js', 'analytics.js', 'styles.css', 'sw.js', 'CNAME', 'robots.txt', 'sitemap.xml']
@@ -46,7 +48,7 @@ proof.forEach(f => ok(same(f), `${f} (Search Console verification) is missing or
 
 // ---- 3. Every page ----
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const squash = (s) => s.replace(/\s+/g, ' ').trim();
+const squash = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 // Everything she can edit, as one run of plain words, whatever its line breaks.
 const { overrides } = await import(pathToFileURL(join(DIST, 'content.client.js')).href);
 const hersFlat = squash((function flat(v) {
@@ -61,6 +63,8 @@ const html = Object.fromEntries(pages.map(f => [f, read(f)]));
 const addressOf = (f) => ORIGIN + f.replace(/(^|\/)index\.html$/, '$1');
 const ids = Object.fromEntries(pages.map(f => [f, [...html[f].matchAll(/\sid="([^"]*)"/g)].map(m => m[1])]));
 const seen = { title: new Map(), description: new Map() };
+const inPages = readdirSync(join(ROOT, '_pages'), { recursive: true }).filter(f => f.endsWith('.md')).map(f => [`_pages/${f}`, readFileSync(join(ROOT, '_pages', f), 'utf8')]);
+const sourceOf = Object.fromEntries(inPages.map(([, t]) => [t.match(/^url: (.*)$/m)[1], t]));
 
 // What a page may put in ?book=, straight from the form that reads it.
 const { bookingSessions } = await import(pathToFileURL(join(DIST, 'render/home.js')).href);
@@ -76,7 +80,7 @@ const checkFile = (from, ref, what) => {
   const [path, hash] = ref.replace(/\?[^#]*/, '').split('#');
   const target = landing(from, ref);
   const found = files.includes(target);
-  if (!found && isHers(path)) return warn(`${from}: ${what} "${ref}" is not there. It comes from her dashboard.`);
+  if (!found && isHers(path.replace(/^(\.\.\/)+/, ''))) return warn(`${from}: ${what} "${ref}" is not there. It comes from her dashboard.`);
   ok(found, `${from}: ${what} "${ref}" leads nowhere`);
   if (found && hash) ok(ids[target] && ids[target].includes(hash), `${from}: "${ref}" points at a part of the page that does not exist`);
 };
@@ -93,12 +97,14 @@ for (const f of pages) {
 
   const title = one(h, /<title>([^<]*)<\/title>/g);
   const description = one(h, /<meta name="description" content="([^"]*)">/g);
+  // A description that quotes her prices can grow when she changes one, so it may only warn.
+  const quotesHers = /^description: .*\{\{/m.test(sourceOf[addressOf(f).slice(ORIGIN.length - 1)] || '');
   for (const [kind, value, max] of [['title', title, 60], ['description', description, 160]]) {
     ok(!!value, `${f}: needs exactly one ${kind}`);
     if (!value) continue;
     ok(!seen[kind].has(value), `${f}: same ${kind} as ${seen[kind].get(value)}`);
     seen[kind].set(value, f);
-    ok(value.length <= max, `${f}: ${kind} is ${value.length} characters, over ${max}`);
+    (kind === 'description' && quotesHers ? (good, m) => { if (!good) warn(m); } : ok)(value.length <= max, `${f}: ${kind} is ${value.length} characters, over ${max}`);
   }
   if (indexable) {
     ok(one(h, /<link rel="canonical" href="([^"]*)">/g) === addressOf(f), `${f}: canonical is not its own address`);
@@ -147,7 +153,6 @@ for (const f of pages) {
   const lines = [...h.matchAll(/<(p|li)\b[^>]*>((?:(?!<\/?(?:p|li|ul|ol|div)\b)[\s\S])*)<\/\1>/g)]
     .map(m => squash(decode(m[2].replace(/<[^>]+>/g, '')))).filter(x => x.split(' ').length >= 8 && x !== squash(content.reikiSupports.note));
   lines.filter((x, i) => lines.indexOf(x) !== i).forEach(x => (hersFlat.includes(x) ? warn : (m) => ok(false, m))(`${f}: says this twice: "${x.slice(0, 70)}"`));
-  ok(!text.includes('These are the times I read') || h.includes('id="bkWhen"') || content.faq.some(q => q.a.includes('These are the times')), `${f}: "These are the times I read" with no times beside it`);
   // One label, one place, in the footer.
   const foot = [...h.slice(h.lastIndexOf('<footer')).matchAll(/<a\b[^>]*>([^<]*)<\/a>/g)].map(m => squash(decode(m[1])));
   foot.filter((x, i) => foot.indexOf(x) !== i).forEach(x => ok(false, `${f}: "${x}" is in the footer twice`));
@@ -160,12 +165,21 @@ for (const f of pages) {
     try { data = JSON.parse(block); } catch (_) { /* reported below */ }
     ok(!!data && Array.isArray(data['@graph']), `${f}: JSON-LD does not parse as one graph`);
     if (!data || !data['@graph']) continue;
-    ok(!/"(Review|AggregateRating|ProfessionalService|Product)"|"(review|aggregateRating|streetAddress|openingHours\w*)"/.test(block), `${f}: JSON-LD holds a type or field this site must not claim`);
+    // Looked for as types and field names, never in the words, which can be hers.
+    const banned = [];
+    JSON.stringify(data, (k, v) => {
+      if (/^(review|aggregateRating|streetAddress|openingHours\w*)$/.test(k)) banned.push(k);
+      if (k === '@type' && /^(Review|AggregateRating|ProfessionalService|Product)$/.test(v)) banned.push(v);
+      return v;
+    });
+    ok(!banned.length, `${f}: JSON-LD holds a type or field this site must not claim: ${banned}`);
     const nodes = data['@graph'];
     const known = new Set(nodes.map(n => n['@id']));
     JSON.stringify(data, (k, v) => { if (k === '@id') ok(known.has(v), `${f}: JSON-LD points at ${v}, which is not in it`); return v; });
     const business = nodes.find(n => n['@id'] === `${ORIGIN}#business`) || {};
     ok(business['@type'] === 'LocalBusiness', `${f}: no LocalBusiness`);
+    const served = (business.areaServed || []).map(a => a.name);
+    ok(DRIVES.every(d => served.includes(d.suburb) === (d.suburb !== 'Brisbane city')), `${f}: the suburbs served do not match render/drives.js`);
     ok(h.includes(`href="tel:${business.telephone}"`), `${f}: the schema phone number is not on the page`);
     const reiki = nodes.find(n => n['@id'] === `${ORIGIN}#service-reiki`);
     if (reiki) {
@@ -182,7 +196,7 @@ for (const f of pages) {
     if (online) ok(online.areaServed.length === 1 && online.areaServed[0].name === content.brand.servesOnline, `${f}: the online service is marked in person`);
     services.forEach(n => ok(JSON.stringify(business.makesOffer || []).includes(`"${n['@id']}"`), `${f}: the business does not offer ${n.name}`));
     services.flatMap(n => n.offers || [])
-      .forEach(o => ok(text.includes(`$${o.price}`), `${f}: schema price $${o.price} is not on the page`));
+      .forEach(o => ok(text.includes(`$${Number(o.price).toLocaleString('en-AU')}`), `${f}: schema price $${o.price} is not on the page`));
     nodes.filter(n => n['@type'] === 'FAQPage').flatMap(n => n.mainEntity).forEach(q =>
       ok(text.includes(squash(q.name)) && text.includes(squash(q.acceptedAnswer.text)), `${f}: schema question not on the page: ${q.name}`));
   }
@@ -209,19 +223,31 @@ const flow = readFileSync(join(ROOT, '.github/workflows/pages.yml'), 'utf8');
 const ping = flow.slice(flow.indexOf('actions/deploy-pages'));
 ok(/if: steps\.deploy\.outcome == 'success'\n\s+continue-on-error: true\n\s+run: node tools\/build\/indexnow\.mjs/.test(ping), 'The IndexNow step is missing, or could fail or run before a deploy');
 
-// ---- 5. Sitemap ----
+// Her note about hours sits under the time grid on the homepage. Anywhere else it points at nothing.
+inPages.forEach(([f, s]) => ok(!/booking\.hoursNote|These are the times I read/.test(s), `${f}: uses her hours note with no times beside it`));
+
+// ---- 5. Drive times live in render/drives.js and nowhere else ----
+// A sentence we typed that gives minutes or an hour next to a suburb or a word about driving.
+const near = new RegExp(`${DRIVES.map(d => d.suburb.replace(/ city$/, '')).join('|')}|\\bby car\\b|\\bdriv(?:e|es|ing)\\b|\\b(?:minutes|hour) away\\b`);
+const typedTime = /\b\d+(?: to \d+)?[ -]min(?:ute)?s?\b|\b(?:an|half an|one) hour\b/;
+const ours = [...inPages, ...['content.js', 'index.html', 'render/home.js', 'render/html.js', 'render/legal.js', 'render/schema.js'].map(f => [f, readFileSync(join(ROOT, f), 'utf8')])];
+ours.forEach(([f, t]) => t.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\{.*?\}\}/g, '').split(/(?<=[.?!])\s|\n/)
+  .filter(x => typedTime.test(x) && near.test(x)).forEach(x => ok(false, `${f}: a drive time is typed by hand: "${x.trim().slice(0, 90)}"`)));
+ok(DRIVES.length === 18 && files.includes('areas/index.html') && DRIVES.every(d => textOf(html['areas/index.html']).includes(d.suburb)), 'A suburb with a drive time is missing from the areas page');
+
+// ---- 6. Sitemap ----
 const listed = [...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map(m => m[1]).sort();
 const wanted = pages.filter(f => !/<meta name="robots" content="noindex">/.test(html[f])).map(addressOf).sort();
 ok(JSON.stringify(listed) === JSON.stringify(wanted), `Sitemap lists ${listed.join(' ')} but the indexable pages are ${wanted.join(' ')}`);
 ok(read('robots.txt').includes(`Sitemap: ${ORIGIN}sitemap.xml`), 'robots.txt has no sitemap line');
 
-// ---- 6. Prices typed into an FAQ answer. Hers to write, so only ever a warning ----
+// ---- 7. Prices typed into an FAQ answer. Hers to write, so only ever a warning ----
 const real = new Set([
   ...content.services.flatMap(s => (s.options || []).map(o => o.price)),
   ...((content.vouchers && content.vouchers.options) || []).map(o => o.amount),
   ...((content.shop && content.shop.products) || []).map(p => p.price)
 ].map(Number));
-content.faq.forEach(f => [...f.a.matchAll(/\$\s?(\d[\d,]*)/g)].map(m => Number(m[1].replace(/,/g, '')))
+content.faq.forEach(f => [...String(f.a ?? '').matchAll(/\$\s?(\d[\d,]*)/g)].map(m => Number(m[1].replace(/,/g, '')))
   .filter(n => !real.has(n)).forEach(n => warn(`FAQ "${f.q}" says $${n}, which is not a price anywhere else on the site`)));
 // The homepage description is typed by hand, so a price change can leave it behind.
 const lowest = Math.min(...content.services.flatMap(s => (s.options || []).map(o => o.price)));

@@ -51,7 +51,7 @@ Wear something soft and loose that you can rest in, because you stay fully cloth
 ## Where do I go *for Reiki?*
 {{style: photo}}
 
-You come to me in Gilston, in the Gold Coast Hinterland. {{content: whereIAm.drive}}
+You come to me in Gilston, in the Gold Coast Hinterland. {{drive-line: Nerang, Worongary, Mudgeeraba, Robina}} You can see [the drive from other suburbs](/areas/) too.
 
 <!-- image: assets/space/07-room.jpg | Karine's sacred reading room in Gilston -->
 
