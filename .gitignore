@@ -5,3 +5,6 @@ node_modules/
 HANDOFF.md
 _notes/
 _incoming/
+
+# Written by build.mjs
+dist/

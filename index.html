@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FDF8EF">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <!-- Evict any stale service worker left by a previous site on this domain -->
   <script>
@@ -13,8 +15,8 @@
     }
   </script>
 
-  <title>Karine S. Matthews — Psychic Medium &amp; Reiki Healer · Gold Coast</title>
-  <meta name="description" content="Intuitive psychic mediumship readings and Reiki energy healing with Karine S. Matthews. Readings in person in Gilston, Gold Coast Hinterland, or online worldwide.">
+  <title>Psychic Medium Gold Coast | Karine S. Matthews</title>
+  <meta name="description" content="Psychic mediumship readings and Reiki with Karine S. Matthews in Gilston, Gold Coast Hinterland. Readings in person or online, from $90. Book online.">
   <link rel="canonical" href="https://karinesmatthews.com/">
 
   <!-- Open Graph / Twitter -->
@@ -33,12 +35,19 @@
        measured as the sub-headline going 18px to 55px, which is most of a 0.18
        layout shift. A third-party font sheet should not be ahead of the layout. -->
   <link rel="stylesheet" href="styles.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <!-- Favicon — crescent moon in candlelight gold on a deep warm field -->
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B1D10'/%3E%3Cpath d='M20.5 21a7 7 0 1 1-4.2-12.9 8 8 0 1 0 4.2 12.9z' fill='%23E8C583'/%3E%3Ccircle cx='22' cy='10' r='1.3' fill='%23C0764E'/%3E%3C/svg%3E">
+  <!-- With JavaScript off nothing below would ever lift the opening cover, and these
+       controls would do nothing. The words they fold away are open instead (styles.css
+       only folds under .has-js). -->
+  <noscript><style>.overture, .burger, .rail-controls, .disclose-toggle, .booking-form { display: none !important; }</style></noscript>
+
+  <!-- Icon files, not a data: address: Google shows one beside her search results only if it can fetch it.
+       favicon.svg is the master; tools/images/make_icons.py draws the others from it. -->
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body>
 
@@ -106,19 +115,23 @@
       <canvas class="hero-motes" id="heroMotes" aria-hidden="true"></canvas>
 
 
-      <!-- The hero copy is rendered here as well as by the render in content.client.js, and
-           the two are byte-identical: this markup was captured FROM the rendered page rather
-           than retyped, so the words wrap exactly as they did.
+      <!-- The hero copy is written here as well as by render/home.js. This copy was captured
+           FROM the rendered page rather than retyped, so the words wrap exactly as they did.
            Reason: these elements shipped empty and were filled after the scripts ran, so on a
            real phone the block grew from nothing after first paint and carried the whole hero
            with it. Measured 0.217 Cumulative Layout Shift on mobile against Google's 0.1
            threshold, and it is the jump you feel under your thumb while reading.
-           The render still runs and still overwrites every one of these, so nothing about
-           editing the copy changes. This only means the space is reserved at first paint. -->
+           Both the browser render and build.mjs overwrite every one of these, so nothing
+           about editing the copy changes. It only matters to this unbuilt file, where it
+           reserves the space at first paint. -->
       <div class="container hero-content" id="heroContent">
         <p class="hero-kicker" id="heroKicker">Welcome to</p>
-        <h1 class="hero-title split" id="heroTitle"><span class="line"><span class="split-word" style="--i: 0;"><span>Reconnect</span></span> <span class="split-word" style="--i: 1;"><span>with</span></span></span><span class="line"><span class="split-word" style="--i: 0;"><span><em>Karine S. Matthews</em></span></span></span></h1>
-        <p class="hero-tagline" id="heroTagline"><span>Psychic Medium</span><i class="tagline-dot" aria-hidden="true">·</i><span>Intuitive Guidance</span><i class="tagline-dot" aria-hidden="true">·</i><span>Spiritual Healing</span><i class="tagline-dot" aria-hidden="true">·</i><span>Clarity</span></p>
+        <!-- One heading: her headline and her pillars, so it says what she does as well as her
+             name. Spans, because a heading cannot hold paragraphs. It looks as it always has. -->
+        <h1 class="hero-heading">
+          <span class="hero-title split" id="heroTitle"><span class="line"><span class="split-word" style="--i: 0;"><span>Reconnect</span></span> <span class="split-word" style="--i: 1;"><span>with</span></span></span> <span class="line"><span class="split-word" style="--i: 0;"><span><em>Karine S. Matthews</em></span></span></span></span>
+          <span class="hero-tagline" id="heroTagline"><span>Psychic Medium</span><i class="tagline-dot" aria-hidden="true">·</i><span>Intuitive Guidance</span><i class="tagline-dot" aria-hidden="true">·</i><span>Spiritual Healing</span><i class="tagline-dot" aria-hidden="true">·</i><span>Clarity</span></span>
+        </h1>
         <p class="hero-sub" id="heroSub">Guiding you toward clarity, healing, and connection.</p>
         <div class="hero-ctas" id="heroCtas"><a href="#book" class="btn btn-primary">Book a session <span class="arrow">→</span></a>
     <a href="sms:+61404098706?&amp;body=Hi%20Karine!%20I'd%20like%20to%20book%20a%20session.%20My%20name%3A%20" class="btn btn-ghost">Text Karine</a></div>
@@ -137,6 +150,7 @@
         <ul class="welcome-questions" id="welcomeQuestions" aria-label="You may be wondering"></ul>
         <p class="welcome-emotional foil-line" id="welcomeEmotional"></p>
         <!-- <div>, not <p>: her copy is multi-paragraph and goes through paras() -->
+        <p class="welcome-who" id="welcomeWho" hidden></p>
         <div class="welcome-body" id="welcomeBody"></div>
       </div>
     </section>
@@ -204,6 +218,7 @@
       </div>
       <div class="container">
         <div class="journey-modes" id="journeyModes"></div>
+        <div id="journeyMore"></div>
       </div>
     </section>
 
@@ -259,6 +274,7 @@
             <h2 class="split" id="aboutH">The heart behind every <em>session.</em></h2>
             <div id="aboutBio"></div>
             <p class="about-signature" id="aboutSig"></p>
+            <div id="aboutMore"></div>
           </div>
         </div>
       </div>
@@ -337,6 +353,7 @@
               <label for="voucherAmountInput">Amount in AUD</label>
               <input id="voucherAmountInput" name="amount" type="text" inputmode="numeric" autocomplete="off">
               <p class="bk-hint" id="voucherCustomHint"></p>
+              <p class="bk-error" id="voucherAmountNote" role="status" hidden>Whole dollars only, please.</p>
             </div>
             <div class="bk-field">
               <label for="voucherFor">Who is it for? (optional)</label>
@@ -354,6 +371,7 @@
         </div>
         <!-- ⚖️ The short voucher terms. The full version is terms.html#vouchers. -->
         <aside class="voucher-terms" id="voucherTerms" hidden></aside>
+        <div id="vouchersMore"></div>
       </div>
     </section>
 
@@ -451,8 +469,10 @@
         <div class="section-head">
           <p class="eyebrow"><span class="dot"></span> Book a reading</p>
           <h2 class="split">Let's find a time that feels <em>right.</em></h2>
-          <p>Choose what you feel drawn to below and it opens a text to me, gently pre-filled and ready to send. I read every message myself and reply with the times I have open. Prefer to simply call or message instead? My details are right here.</p>
+          <p>Choose what you feel drawn to below, then press send and your whole booking comes straight to me. I read every message myself and reply with the times I have open. Prefer to simply call or message instead? My details are right here.</p>
         </div>
+        <!-- Shown until script.js is running, so it is all a visitor without JavaScript sees here -->
+        <p class="bk-nojs">This booking form needs JavaScript, which is off or did not load. Please text or call me instead. My details are right here.</p>
         <div class="booking-grid">
           <form class="booking-form" id="bookingForm" novalidate>
             <fieldset class="bk-field">
@@ -522,7 +542,7 @@
               </div>
             </fieldset>
             <div class="form-submit">
-              <button type="submit" class="btn btn-primary">Send my booking request <span class="arrow">→</span></button>
+              <button type="submit" class="btn btn-primary" disabled>Send my booking request <span class="arrow">→</span></button>
               <!-- Shown when a required detail is missing. The form is `novalidate`, so
                    nothing else enforces `required` on the name and phone fields. -->
               <p class="bk-error" id="bkError" role="alert" hidden></p>
@@ -549,6 +569,7 @@
           <aside class="booking-side" data-reveal>
             <h3>Prefer to reach out directly?</h3>
             <div class="contact-channels" id="contactChannels"></div>
+            <div class="where-i-am" id="whereIAm" hidden></div>
             <p class="booking-reassure">Every reading is a gentle, private space. There are no silly questions, and nothing you share leaves the room.</p>
           </aside>
         </div>
@@ -585,6 +606,7 @@
           <ul id="footerSocials"></ul>
         </div>
       </div>
+      <nav class="footer-pages" id="footerPages" aria-label="All pages"></nav>
       <div class="footer-bottom">
         <span id="footerCopy">© Karine S. Matthews</span>
         <span id="footerRegion">Gilston, Gold Coast Hinterland, QLD</span>
@@ -603,9 +625,10 @@
   <script type="application/ld+json" id="ldSchema"></script>
 
   <!-- Vendor -->
-  <script src="vendor/lenis.min.js"></script>
-  <script src="vendor/gsap.min.js"></script>
-  <script src="vendor/ScrollTrigger.min.js"></script>
+  <!-- defer keeps this order, and all three still run before script.js (a module, so it waits too) -->
+  <script defer src="vendor/lenis.min.js"></script>
+  <script defer src="vendor/gsap.min.js"></script>
+  <script defer src="vendor/ScrollTrigger.min.js"></script>
 
   <!-- App -->
   <script defer src="analytics.js"></script>

@@ -72,10 +72,14 @@ const base = {
     // loop baked into the file, since the player just sets loop=true.
     // Reduced-motion → poster still.
     video: "assets/hero/hero.mp4",
+    videoPhone: "assets/hero/hero-phone.mp4",        // the same film, made smaller for a phone screen
     poster: "assets/hero/hero-poster.jpg"
   },
 
   intro: {
+    // ⚠️ DRAFT 2026-12-29: needs Karine's own read and yes. Ours, not hers: one plain line that
+    // says who and where, shown above her words. Developer-only, not in her dashboard.
+    who: "I am Karine, a psychic medium and Reiki healer in Gilston, on the Gold Coast.",
     eyebrow: "Why you're here",
     lead: "Welcome, Beautiful Souls.",
     // ⭐ KARINE'S OWN "WHY YOU'RE HERE" COPY, verbatim (2026-08-10). This
@@ -102,29 +106,41 @@ const base = {
       name: "Intuitive Psychic Mediumship Readings",
       tagline: "Reconnect with Clarity, Guidance & Spirit.",
       modality: "In person in Gilston, or online via FaceTime, WhatsApp or Zoom",
+      // Developer-only, never shown: the machine-readable twin of `modality`, read by
+      // render/schema.js and the booking form. "in-person" and "online" are the only
+      // two values. Keep it in step with the sentence above.
+      formats: ["in-person", "online"],
       // Her own photo of the tarot spread on the reading table. Sits at the head
       // of the card so the sessions section is not a wall of text (2026-08-10).
       image: "assets/space/02-tarot-spread.jpg",
       imageAlt: "A tarot spread laid out on velvet on Karine's reading table",
       blurb: "Every reading is a heart-centred, intuitive experience designed to bring you clarity, guidance, and healing. Blending psychic intuition, mediumship, tarot, and the pendulum, I connect with your energy and Spirit to share the messages you most need to hear at this point in your journey. Whether you're seeking answers, reassurance, or direction, you'll receive honest guidance delivered with compassion and care.\n\nYou'll walk away feeling more empowered, with greater clarity, renewed confidence, a sense of peace, and a deeper understanding of the path ahead.",
       options: [
-        { label: "30 minutes", price: 90 },
-        { label: "60 minutes", price: 150 }
+        // `id` is how pages and booking links name an option, so its label can be reworded freely.
+        { id: "30", label: "30 minutes", price: 90 },
+        { id: "60", label: "60 minutes", price: 150 }
       ],
-      cta: { label: "Book a reading", intro: "I'd like to book a reading." }
+      cta: { label: "Book a reading", intro: "I'd like to book a reading." },
+      // Developer-only: the quiet links to the pages about this session (built from _pages/).
+      more: [
+        { label: "More about readings and prices", href: "./psychic-readings-gold-coast/" },
+        { label: "More about online readings", href: "./online-psychic-readings/" }
+      ]
     },
     {
       id: "reiki",
       name: "Intuitive Reiki Healings",
       modality: "In person in Gilston only",
+      formats: ["in-person"],            // never "online": Karine gives Reiki in person only
       image: "assets/space/04-reiki-table.jpg",
       imageAlt: "Karine's Reiki healing table set with a line of chakra stones",
       blurb: "My intuitive Reiki healing sessions are a gentle yet powerful way to restore balance to your mind, body, and spirit. Working with your energy and guided by intuition, I help clear energetic blockages, promote deep relaxation, and support your body's natural healing process.\n\nYou'll walk away feeling lighter, calmer, more balanced, energetically refreshed, and deeply reconnected to yourself.",
       options: [
-        { label: "60 minutes", price: 110 }
+        { id: "60", label: "60 minutes", price: 110 }
       ],
       supportsRef: "reiki-supports",     // links to the "what Reiki may support" section
-      cta: { label: "Book Reiki healing", intro: "I'd like to book a Reiki healing session." }
+      cta: { label: "Book Reiki healing", intro: "I'd like to book a Reiki healing session." },
+      more: [{ label: "More about Reiki in Gilston", href: "./reiki-gold-coast/" }]
     },
   ],
 
@@ -190,6 +206,7 @@ const base = {
   },
 
   journey: {
+    more: [{ label: "More about your first reading", href: "./guides/your-first-reading/" }],
     eyebrow: "The session journey",
     emotional: "From the first message to the last breath, <em>you are held.</em>",
     // ⭐ KARINE'S OWN "HOW IT WORKS" COPY, verbatim (2026-08-05). Do not reword.
@@ -280,6 +297,7 @@ const base = {
   // The eyebrow, the emotional foil line, the "Psychic Expos" panel title and
   // the CTA wording are OURS, not hers — confirm with her.
   gatherings: {
+    more: [{ label: "More about psychic parties", href: "./psychic-parties-gold-coast/" }],
     eyebrow: "Groups & gatherings",
     emotional: "Gather your people. <em>Let the guidance find them too.</em>",
     items: [
@@ -357,6 +375,7 @@ const base = {
   // ⏭️ CONFIRM with Karine: whether she wants a printable voucher PDF or just a
   //    message she forwards.
   vouchers: {
+    more: [{ label: "More about gift vouchers", href: "./gift-vouchers/" }],
     eyebrow: "Gift vouchers",
     emotional: "Give someone the answer they have been carrying. <em>A session, when they are ready for it.</em>",
     note: "A gift voucher can be put toward any session with me. Choose the session you'd like to gift, or any amount you like, and text me. I'll confirm the details and send the voucher through to you.",
@@ -400,7 +419,7 @@ const base = {
     termsHeading: "The fine print, kindly",
     terms: [
       "Your voucher is valid for 3 years from the day it is bought. The issue date and the expiry are both written on it.",
-      "It can go toward any session with me, whether that is a reading or a Reiki healing, in person or online.",
+      "It can go toward any session with me, whether that is a reading, in person or online, or a Reiki healing in person.",
       "If the session costs more than the voucher, you simply pay the difference. If it costs less, the rest stays on the voucher until it expires.",
       "Vouchers cannot be swapped for cash or refunded if you change your mind. That does not take away your rights under the Australian Consumer Law."
     ],
@@ -441,7 +460,7 @@ const base = {
     //
     // ⚠️ ATTRIBUTION RULE (Nicholas's call, 2026-08-10): these reviewers are
     // real people who wrote on a Facebook page, not on this website. They are
-    // published as FIRST NAME + LAST INITIAL only ("Olivia Sutton" → "Olivia S.")
+    // published as FIRST NAME + LAST INITIAL only ("Jane S.")
     // so the quote stays honest and attributable without republishing anyone's
     // full name off-platform. Do NOT restore the full surnames.
     // The full names are in `_incoming/BRIEF-2026-08-10.md` if she ever gives
@@ -487,21 +506,11 @@ const base = {
     // renderEarlyProof(). It is NOT in `quotes`, so it never repeats in the rail and
     // it is not reachable from her content portal: removing it would hide a whole
     // section of the page. Private feedback, so it stays "A recent client".
-    featured: { quote: "Thank you so much for today. I was in shock and speechless, just content in knowing that my loved ones came through and that they are around me. It gave me so much more clarity. You are amazing at what you do!", name: "A recent client", service: "Mediumship reading" },
-    // ⚠️ HELD BACK, ON PURPOSE. RENDERED NOWHERE. This is the full verbatim Facebook
-    // review whose reviewer's name was cut off in Karine's screenshot. We will not
-    // invent a name for her, and we will not quietly file a named public review
-    // under "A recent client" as if it were anonymous. It lives outside `quotes`
-    // (the list her content portal can edit) so nothing she or her helper does can
-    // publish it by accident.
-    // ⏭️ Get the name from her, then add it to `quotes` as
-    // { quote, author: "First L.", source: "facebook" } and delete this entry.
-    heldBack: [
-      { quote: "I had such a beautiful experience and would highly recommend a reading.\n\nFrom the moment I arrived, I felt completely welcomed and comfortable. She took the time to really listen, never made me feel rushed, and went into so much detail throughout the reading.\n\nThere were several things she picked up that were incredibly accurate, including aspects of my health and where I'm currently at in my life, which genuinely surprised me. More than anything, the reading gave me clarity, reassurance, and confidence in the direction I'm heading.\n\nI left feeling lighter, more grounded, and with a renewed sense of purpose. Whether you're looking for guidance, reassurance, or are simply curious, I would absolutely recommend booking a reading. My partner also had a reading and it was his first one, he left with a very open mind and had a lot more clarity. Thank you again for such a thoughtful and meaningful experience. 💗", name: "CONFIRM — name not captured in the screenshot", source: "Publicly shared on her Facebook page" }
-    ]
+    featured: { quote: "Thank you so much for today. I was in shock and speechless, just content in knowing that my loved ones came through and that they are around me. It gave me so much more clarity. You are amazing at what you do!", name: "A recent client", service: "Mediumship reading" }
   },
 
   about: {
+    more: [{ label: "More about me", href: "./about/" }],     // developer-only, like the other `more` links
     name: "Karine S. Matthews",
     role: "Psychic Medium · Reiki Healer",
     eyebrow: "The heart behind every session...",
@@ -538,8 +547,7 @@ const base = {
   // ⭐ HER REAL SOCIALS (2026-08-06), each one resolved and confirmed hers.
   // Instagram and TikTok are both @karinesmatthews, matching the domain.
   // ⚠️ FACEBOOK IS DIFFERENT ON PURPOSE — do not "tidy" it to match the others.
-  // `facebook.com/karinesmatthews` is her PERSONAL profile (Karine Matthews,
-  // 682 friends, "Mum of 4"). Sending clients there takes them away from the
+  // `facebook.com/karinesmatthews` is her PERSONAL profile. Sending clients there takes them away from the
   // business page and its reviews. Her BUSINESS page vanity is
   // `reconnectwithkarinesmatthews`, verified 2026-08-11 to resolve with no
   // redirect to "Karine S Matthews · 4.2K followers · Psychic Medium".
@@ -600,17 +608,28 @@ const base = {
     body: "Every reading and healing session is held with intention, compassion, and presence. I only take a limited number of bookings so each person receives the time and energy they deserve. If you're feeling called to connect, trust that nudge. Reach out today, and we'll find the perfect time for your session. Join me in person in Gilston or online from wherever you are."
   },
 
+  // Where she is, for people deciding whether it is too far. Shown beside the booking form
+  // and on the Reiki page. ⚠️ Suburb only, never the street address. The drive times are in
+  // render/drives.js, the one place they are written down.
+  // ⚠️ DRAFT 2026-12-29: needs Karine's own read and yes.
+  whereIAm: {
+    title: "Where I am",
+    intro: "I see people in Gilston, in the Gold Coast Hinterland.",
+    far: "If that's too far to drive, we can do your reading by video. For Reiki, you do need to come to me.",
+    more: [{ label: "The drive from your suburb", href: "./areas/" }]
+  },
+
   booking: {
     mode: "sms",                                     // SMS-first (mirrors Goldy)
     smsHref: "sms:+61404098706",                     // CONFIRM — all booking CTAs resolve here + a pre-filled ?&body=
 
     // ⭐ THE DURABLE HALF OF THE BOOKING PATH (added 2026-09-16, after a lost enquiry).
     //
-    // A visitor in Canada filled in this form, was told her message was on its way, and
+    // A visitor filled in this form, was told her message was on its way, and
     // Karine never received it. Nothing had been sent: the browser refused to launch the
     // sms: link, which is what every desktop does and what plenty of overseas phones do.
     // Because the site had no server anywhere in the path, there was no record that the
-    // woman had ever been here, and her enquiry could not be recovered.
+    // visitor had ever been here, and the enquiry could not be recovered.
     //
     // So the booking now posts here FIRST and opens the messages app second.
     leadEndpoint: "https://donny.appliedintelligence.biz/api/webhook/site-lead",
@@ -1144,7 +1163,7 @@ const base = {
             h: "Gift vouchers",
             p: [
               "A gift voucher is valid for 3 years from the day it is bought. Both the issue date and the date it runs out are written on the voucher itself, so nobody has to work it out.",
-              "A voucher can go toward any session with me: a reading or a Reiki healing, in person or online. Whoever you give it to has exactly the same rights over it as you do.",
+              "A voucher can go toward any session with me: a reading, in person or online, or a Reiki healing in person. Whoever you give it to has exactly the same rights over it as you do.",
               "If the session chosen costs more than the voucher, the difference is paid on the day. If it costs less, whatever is left stays on the voucher until it expires.",
               "There are no fees of any kind on a voucher. It does not lose value while it waits, and it costs nothing to use.",
               "Vouchers cannot be exchanged for cash, and they are not refundable if you change your mind. That does not limit anyone's rights under the Australian Consumer Law, and that applies to the person who receives the voucher just as much as to the person who bought it.",
@@ -1256,16 +1275,15 @@ const base = {
     }
   },
 
-  // Base LocalBusiness node. renderSchema() assembles this + a Person node +
-  // Service nodes (from services[]) + an FAQPage (from faq[]) into a @graph.
+  // Base LocalBusiness node. render/schema.js links this + WebSite + Person + Service
+  // nodes (from services[]) + an FAQPage (from faq[]) into one @graph.
   schema: {
-    "@type": ["ProfessionalService", "HealthAndBeautyBusiness"],
+    "@type": "LocalBusiness",
     name: "Karine S. Matthews",
     description: "Psychic medium and Reiki healer in Gilston, Gold Coast Hinterland. Intuitive psychic mediumship readings in person and online worldwide, and Reiki healing in person.",
-    priceRange: "$$",
+    // priceRange and telephone are filled in by render/schema.js, from services[] and brand.phoneHref.
     image: "https://karinesmatthews.com/assets/og/og-image.jpg",
     url: "https://karinesmatthews.com/",
-    telephone: "+61404098706",                                       // CONFIRM
     // No `email` node — she asked for email to be removed (2026-08-10).
     address: {                                                     // locality only — honest for a home practice
       "@type": "PostalAddress",
@@ -1276,9 +1294,48 @@ const base = {
     areaServed: [
       { "@type": "Place", name: "Gilston, Gold Coast Hinterland, QLD" },
       { "@type": "Place", name: "Online worldwide" }
-    ]
-    // sameAs (socials) is assembled from socials[] in renderSchema()
+    ],
+    sameAs: ["https://www.google.com/maps?cid=14716382885422930765"]
+    // Her Google Business Profile (the id is the one inside her review link). The
+    // socials are added from socials[] in render/schema.js.
   }
 };
 
-export const content = Object.freeze(deepMerge(base, overrides));
+// Half an emoji, left behind when a box cuts her text short, cannot go in a link or be saved to
+// a file. It is taken out of whatever she typed, before anything reads it.
+export function wholeText(v) {
+  if (typeof v === 'string') return v.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, m => m.length === 2 ? m : '');
+  if (Array.isArray(v)) return v.map(wholeText);
+  return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, wholeText(x)])) : v;
+}
+
+// An Australian mobile, however it is spaced: 0404 098 706, 0404098706 or +61 404 098 706.
+// Mobiles only, because most of the links it feeds are texts. Anything else gives null.
+export function auMobile(typed) {
+  const m = String(typed === undefined || typed === null ? '' : typed).replace(/[\s().-]+/g, '').match(/^(?:0|(?:\+|00)?610?)(4\d\d)(\d{3})(\d{3})$/);
+  return m && { shown: `0${m[1]} ${m[2]} ${m[3]}`, dial: `+61${m[1]}${m[2]}${m[3]}` };
+}
+
+// ⚠️ ONE NUMBER. brand.phone is the only phone field in her dashboard, so every number and every
+// call and text link on the site is made from it, here, once. The other phone fields above are only
+// what it starts as. If hers is blank or is not a mobile, the number in this file is used
+// everywhere instead, and the build says so.
+function onePhone(c) {
+  const n = auMobile(c.brand.phone) || auMobile(base.brand.phone);
+  return {
+    ...c,
+    brand: { ...c.brand, phone: n.shown, phoneHref: `tel:${n.dial}` },
+    booking: { ...c.booking, phone: n.shown, phoneHref: `tel:${n.dial}`, smsHref: `sms:${n.dial}` }
+  };
+}
+
+// Where a session can happen is a fact about her work, not wording, so it stays ours. If the
+// sessions list is ever published without `formats`, each session gets its own back, by id.
+// Without this, Reiki would be offered online.
+function ourFormats(c) {
+  if (!Array.isArray(c.services)) return c;
+  const ours = new Map(base.services.map(s => [s.id, s.formats]));
+  return { ...c, services: c.services.map(s => (s && !s.formats && ours.has(s.id) ? { ...s, formats: ours.get(s.id) } : s)) };
+}
+
+export const content = Object.freeze(ourFormats(onePhone(deepMerge(base, wholeText(overrides)))));
