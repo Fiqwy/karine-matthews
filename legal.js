@@ -22,7 +22,7 @@
 
 import { content } from './content.js';
 import { legalOps } from './render/legal.js';
-import { PRERENDERED, applyOps, refreshYear } from './render/dom.js';
+import { PRERENDERED, applyOps, previewLinks, refreshYear } from './render/dom.js';
 
 if (!PRERENDERED) {
   const host = document.getElementById('legalDoc');
@@ -34,5 +34,6 @@ if (!PRERENDERED) {
     if (desc && doc.metaDescription) desc.setAttribute('content', doc.metaDescription);
   }
   applyOps(legalOps(content, key, { year: new Date().getFullYear() }));
+  previewLinks(content.schema.url);
 }
 refreshYear();

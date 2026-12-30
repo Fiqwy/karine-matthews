@@ -13,7 +13,7 @@ import {
 import { wireVouchers } from './render/voucher-form.js';
 import { initDrawer } from './render/drawer.js';
 import { homeGraph, jsonLd } from './render/schema.js';
-import { PRERENDERED, applyOps, refreshYear } from './render/dom.js';
+import { PRERENDERED, applyOps, previewLinks, refreshYear } from './render/dom.js';
 
 const REDUCED  = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NO_HOVER = matchMedia('(hover: none)').matches;
@@ -332,6 +332,7 @@ function wirePortrait() {
 // ============================================================
 if (!PRERENDERED) {
   applyOps(homeOps(content, { reduced: REDUCED, year: new Date().getFullYear() }));
+  previewLinks(content.schema.url);
   $('#ldSchema').textContent = jsonLd(homeGraph(content));
 } else if (REDUCED) {
   settleReduced();
