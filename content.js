@@ -1329,4 +1329,13 @@ function onePhone(c) {
   };
 }
 
-export const content = Object.freeze(onePhone(deepMerge(base, wholeText(overrides))));
+// Where a session can happen is a fact about her work, not wording, so it stays ours. If the
+// sessions list is ever published without `formats`, each session gets its own back, by id.
+// Without this, Reiki would be offered online.
+function ourFormats(c) {
+  if (!Array.isArray(c.services)) return c;
+  const ours = new Map(base.services.map(s => [s.id, s.formats]));
+  return { ...c, services: c.services.map(s => (s && !s.formats && ours.has(s.id) ? { ...s, formats: ours.get(s.id) } : s)) };
+}
+
+export const content = Object.freeze(ourFormats(onePhone(deepMerge(base, wholeText(overrides)))));

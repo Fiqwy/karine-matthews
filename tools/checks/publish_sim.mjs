@@ -26,6 +26,8 @@ mkdirSync(join(T, 'assets/uploads'), { recursive: true });
 const { overrides } = await import(pathToFileURL(join(ROOT, 'content.client.js')).href);
 const { content } = await import(pathToFileURL(join(ROOT, 'content.js')).href);
 const copy = (x) => JSON.parse(JSON.stringify(x));
+// Every object inside a piece of structured data, however deep.
+const nodes = (v, out = []) => { if (v && typeof v === 'object') { out.push(v); Object.values(v).forEach(x => nodes(x, out)); } return out; };
 const HOSTILE = `<script>alert(1)</script> </script> "quotes" & 'more' <img src=x onerror=alert(2)>\nnew line 🦋 {{faq: x}} $& \\u003c <!-- [NEEDS KARINE: x] CONFIRM`;
 const LONG = 'A very long answer that keeps going. '.repeat(400).trim();
 // Her overrides replace whole lists, so a list she has not overridden is copied in first.
@@ -116,6 +118,8 @@ const cases = [
   ['readings no longer offered', (o) => without(o, 'readings'), { warns: /services\[readings\]/, on: 'psychic-readings-gold-coast', gone: 'service-readings', goneToo: '$90' }],
   ['Reiki no longer offered', (o) => without(o, 'reiki'), { warns: /services\[reiki\]/, on: 'reiki-gold-coast', gone: 'service-reiki', goneToo: '$110' }],
   ['no services at all', (o) => { o.services = []; }, { warns: /There are no services/, on: 'online-psychic-readings', gone: 'service-readings' }],
+  // `formats` is not wording, so a sessions list that comes back without it must not put Reiki online.
+  ['the sessions list sent back without where each one happens', (o) => { o.services = copy(content.services).map(({ formats, ...s }) => s); }, { reikiInPerson: true }],
   ['half an emoji in a product name', (o) => { list(o, 'shop', 'products')[0].name = `Amethyst ${HALF}`; }, { on: 'about', has: 'Karine' }],
   ['half an emoji in an answer', (o) => { faq(o, 'Where are you based?').a = `In Gilston ${HALF}`; faq(o, 'What happens in a reading?').a = `${HALF} I read for you.`; }, { on: 'psychic-readings-gold-coast', has: 'I read for you.' }],
   ['half an emoji in every text', (o) => everyText(o, (t) => `${t}${HALF}`)],
@@ -176,6 +180,12 @@ for (const [name, change, want = {}] of cases) {
   if (want.hasToo) ok(html[`${want.on}/index.html`].includes(want.hasToo), `${name}: "${want.hasToo}" is not on ${want.on}`);
   if (want.shows) ok(text(html[`${want.on}/index.html`]).includes(want.shows), `${name}: "${want.shows}" does not show as typed on ${want.on}`);
   if (want.file) ok(existsSync(join(T, 'dist', want.file)), `${name}: ${want.file} was not published`);
+  if (want.reikiInPerson) {
+    ok(/value="reiki-[^"]*" data-service="reiki" data-inperson="true"/.test(html['index.html']), `${name}: the booking form offers Reiki online`);
+    const reiki = [...html['reiki-gold-coast/index.html'].matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+      .flatMap(b => nodes(JSON.parse(b[1]))).filter(n => String(n['@id'] || '').endsWith('#service-reiki') && n.areaServed);
+    ok(reiki.length > 0 && reiki.every(n => !JSON.stringify(n.areaServed).includes(content.brand.servesOnline)), `${name}: the structured data says Reiki is given online`);
+  }
   if (want.unique) { const ids = [...html['index.html'].matchAll(/name="session" value="([^"]*)"/g)].map(m => m[1]); ok(ids.length === 4 && new Set(ids).size === 4, `${name}: two sessions share an id: ${ids}`); }
   if (want.has) ok(html[`${want.on}/index.html`].includes(want.has), `${name}: "${want.has}" is not on ${want.on}`);
   if (want.nowhere && !want.everywhere) for (const [f, h] of Object.entries(html)) ok(!plain(h).includes(want.nowhere), `${name}: ${f} shows "${want.nowhere}"`);

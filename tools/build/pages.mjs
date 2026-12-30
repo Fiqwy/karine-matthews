@@ -38,7 +38,11 @@
 //   file, path   where it goes in dist, and its address after the domain
 //   root         '../' for each folder deep, '/' for 404.html, nothing at the top level
 //   index        false keeps it out of the sitemap and tells search engines to skip it
-//   sources      the files whose last commit is this page's "last changed" date
+//   sources      the files whose last commit is this page's "last changed" date. Her
+//                publishes (content.client.js) count for the homepage only. Most of them
+//                change nothing on the other pages, and a date that moves on every publish
+//                is one search engines learn to ignore. So an inner page's date can lag a
+//                change she makes to a question or review that is shown on it.
 //   scaffold     the HTML file it starts from, and `body` when it brings its own
 //   ops          what to write into it, from render/         holds  an id it must end up with
 //   entry        the modules it runs, so the browser can fetch their parts early

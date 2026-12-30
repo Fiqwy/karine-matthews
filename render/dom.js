@@ -1,6 +1,7 @@
 // ============================================================
 // KARINE S. MATTHEWS — BROWSER SIDE OF THE TEMPLATES
-// The only file in render/ that touches the page. Shared by script.js and legal.js.
+// Writes what the templates make into the page. Shared by script.js and legal.js.
+// Browser only, like drawer.js and voucher-form.js: the build never imports these three.
 // ============================================================
 
 import { safeHref, safeLinks } from './html.js';

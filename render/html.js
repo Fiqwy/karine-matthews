@@ -1,10 +1,11 @@
 // ============================================================
 // KARINE S. MATTHEWS — SHARED TEMPLATE HELPERS
 // ------------------------------------------------------------
-// Everything in render/ (except dom.js) is pure: content in, HTML string out. No
-// document, no window. That is what lets the SAME templates run in two places: in
-// the browser (her dashboard preview and plain local source, where nothing is
-// pre-rendered) and in build.mjs (the published site).
+// The templates in render/ are pure: content in, HTML string out. No document, no
+// window. That is what lets the SAME templates run in two places: in the browser (her
+// dashboard preview and plain local source, where nothing is pre-rendered) and in
+// build.mjs (the published site). Three files here are browser only, because they
+// touch the page: dom.js, drawer.js and voucher-form.js. The build never imports them.
 //
 // ⚠️ Every value from content goes through esc() or em(). Many of them are hers
 // to type in her dashboard, so none may ever be parsed as markup.
